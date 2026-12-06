@@ -168,3 +168,4 @@ select { font: inherit; min-height: 44px; padding: 0.5rem; border: 1px solid var
 }
 .confirmacao__atalhos { display: flex; flex-wrap: wrap; gap: 0.5rem; padding-top: 1rem; border-top: 1px solid var(--linha); }
 .confirmacao__atalhos a.botao { display: inline-flex; align-items: center; text-decoration: none; }
+.inicio__foto { display: block; width: 100%; max-height: 22rem; object-fit: cover; border-radius: 8px; margin-bottom: 1.25rem; }

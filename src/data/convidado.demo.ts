@@ -6,6 +6,7 @@ import { novoCodigoPessoa } from '../domain/token'
 import type { ConfigPublica, Pessoa, Tipo } from '../domain/tipos'
 import type { EstadoFamilia } from './convidado.firebase'
 
+export const INGRESSO_DEMO = 'DEMOINGRESSODEMOINGRESSODEMOING0'
 export const TOKEN_DEMO = 'DEMODEMODEMODEMODEMODEMODEMODEMO'
 const base = { situacao: 'aprovada', removida: false, origem: 'planilha', presenca: 'aguardando' } as const
 let pessoas: Pessoa[] = [
@@ -31,7 +32,7 @@ const espera = () => new Promise((r) => setTimeout(r, 250))
 export function ouvirConvidado(token: string, cb: (e: EstadoFamilia) => void): () => void {
   const emitir = () =>
     token === TOKEN_DEMO
-      ? cb({ estado: 'ok', nome: 'Família Exemplo', ingressoId: 'DEMOINGRESSODEMOINGRESSODEMOING00', pessoas: pessoas.filter((p) => !p.removida) })
+      ? cb({ estado: 'ok', nome: 'Família Exemplo', ingressoId: INGRESSO_DEMO, pessoas: pessoas.filter((p) => !p.removida) })
       : cb({ estado: 'invalido' })
   ouvintes.add(emitir)
   setTimeout(emitir, 150)

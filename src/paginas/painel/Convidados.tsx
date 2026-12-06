@@ -40,6 +40,11 @@ function Cartao({ item }: { item: ItemLista }) {
           Crianças: {item.pessoas.filter((p) => p.tipo === 'crianca').map((p) => `${p.nome} (${p.idade !== undefined ? formatarIdade(p.idade) : 'idade não informada'})`).join(', ')}
         </p>
       )}
+      {item.pessoas.some((p) => p.nomeAnterior) && (
+        <p className="convidados__resumo">
+          Nomes corrigidos: {item.pessoas.filter((p) => p.nomeAnterior).map((p) => `${p.nome} (antes: ${p.nomeAnterior})`).join(', ')}
+        </p>
+      )}
       {item.privadoDesatualizado && <p className="convidados__aviso">Reimporte a planilha: o telefone está ligado a um link antigo.</p>}
       <p className="convidados__link">{link}</p>
       <div className="convidados__acoes">

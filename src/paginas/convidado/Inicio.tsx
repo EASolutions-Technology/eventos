@@ -21,10 +21,12 @@ export default function Inicio({ config, agora = new Date(), children }: Props) 
   const igrejaDia = config.igrejaData.slice(0, 10)
   const igrejaHora = config.igrejaData.slice(11, 16)
   const c = faltam({ data: igrejaDia, hora: igrejaHora }, agora)
+  const civil = faltam({ data: config.dataCivil, hora: config.horaCivil }, agora)
 
   return (
     <main className="inicio">
       <header className="inicio__abertura">
+        {config.fotoDataUrl && <img className="inicio__foto" src={config.fotoDataUrl} alt="Alisson e Thais" />}
         <h1 className="inicio__nome">Alisson e Thais</h1>
         {config.mensagem && <p className="inicio__mensagem">{config.mensagem}</p>}
         <div className="inicio__contagem" aria-live="polite">
@@ -48,6 +50,11 @@ export default function Inicio({ config, agora = new Date(), children }: Props) 
             {formatarData(config.dataCivil)}
             {config.horaCivil ? `, ${config.horaCivil}` : ' (horário a definir)'}
           </p>
+          {!civil.passou && (
+            <p className="inicio__quando">
+              {civil.hoje ? 'É hoje!' : `${civil.dias} ${civil.dias === 1 ? 'dia' : 'dias'} para o civil`}
+            </p>
+          )}
         </div>
         <div>
           <h2>Igreja</h2>

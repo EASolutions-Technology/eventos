@@ -30,7 +30,7 @@ beforeEach(() => {
   f.alterarPresenca.mockReset().mockResolvedValue(undefined)
   f.decidir.mockReset().mockResolvedValue(undefined)
   f.itens = monta([
-    pes('t1', 'C1', 'Ana', { presenca: 'confirmado' }),
+    pes('t1', 'C1', 'Ana', { presenca: 'confirmado', nome: 'Ana Maria', nomeAnterior: 'Ana' }),
     pes('t1', 'C2', 'Davi', { tipo: 'crianca', idade: 5, presenca: 'confirmado' }),
     pes('t1', 'C3', 'Eva', { tipo: 'crianca', presenca: 'confirmado' }),
     pes('t1', 'C4', 'Gui', { situacao: 'pendente', presenca: 'confirmado', origem: 'portal', tipo: 'crianca', idade: 3 }),
@@ -48,6 +48,10 @@ describe('Presença', () => {
     expect(topo).toHaveTextContent('Aguardando aprovação: 1')
     expect(topo).toHaveTextContent('1 criança sem idade informada')
   })
+  it('mostra o nome anterior quando o convidado corrigiu', () => {
+    render(<Presenca />)
+    expect(screen.getByText(/antes: Ana/)).toBeInTheDocument()
+  })
   it('mostra a idade das crianças e o resumo por família', () => {
     render(<Presenca />)
     expect(screen.getByText(/criança, 5 anos/)).toBeInTheDocument()
@@ -55,7 +59,7 @@ describe('Presença', () => {
   })
   it('o noivo altera a resposta, inclusive voltar para sem resposta', async () => {
     render(<Presenca />)
-    const li = screen.getByText('Ana').closest('li')!
+    const li = screen.getByText('Ana Maria').closest('li')!
     expect(within(li).getByRole('button', { name: 'Vai' })).toHaveAttribute('aria-pressed', 'true')
     fireEvent.click(within(li).getByRole('button', { name: 'Sem resposta' }))
     await waitFor(() => expect(f.alterarPresenca).toHaveBeenCalledWith('t1', 'C1', 'aguardando'))
@@ -72,13 +76,13 @@ describe('Presença', () => {
   it('falha ao salvar mostra mensagem', async () => {
     f.alterarPresenca.mockRejectedValue(new Error('x'))
     render(<Presenca />)
-    fireEvent.click(within(screen.getByText('Ana').closest('li')!).getByRole('button', { name: 'Não vai' }))
+    fireEvent.click(within(screen.getByText('Ana Maria').closest('li')!).getByRole('button', { name: 'Não vai' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Não foi possível salvar. Tente novamente.')
   })
   it('busca por nome sem acento', () => {
     render(<Presenca />)
     fireEvent.change(screen.getByLabelText('Buscar'), { target: { value: 'beto' } })
-    expect(screen.queryByText('Ana')).toBeNull()
+    expect(screen.queryByText('Ana Maria')).toBeNull()
     expect(screen.getByText('Beto Solo')).toBeInTheDocument()
   })
   it('portaria vê "Acesso não autorizado"', () => {

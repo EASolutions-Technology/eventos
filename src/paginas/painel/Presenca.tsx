@@ -71,6 +71,7 @@ function Painel() {
                     <span>
                       <strong>{p.nome}</strong>
                       {p.tipo === 'crianca' && ` (criança, ${p.idade !== undefined ? formatarIdade(p.idade) : 'idade não informada'})`}
+                      {p.nomeAnterior && <span className="convidados__resumo"> (antes: {p.nomeAnterior})</span>}
                       {p.situacao === 'pendente' && ' · aguardando aprovação'}
                     </span>
                     {p.situacao !== 'pendente' && (

@@ -39,4 +39,22 @@ describe('Inicio', () => {
     render(<Inicio config={base} agora={new Date('2026-12-05T12:00:00-03:00')} />)
     expect(screen.getByText(/693/)).toBeInTheDocument()
   })
+  it('mostra a foto do casal quando existe', () => {
+    render(<Inicio config={{ ...base, fotoDataUrl: 'data:image/jpeg;base64,AAAA' }} />)
+    expect(screen.getByRole('img', { name: /Alisson e Thais/ })).toHaveAttribute('src', 'data:image/jpeg;base64,AAAA')
+  })
+  it('sem foto não mostra imagem', () => {
+    render(<Inicio config={base} />)
+    expect(screen.queryByRole('img')).toBeNull()
+  })
+  it('conta os dias para o civil e para a igreja', () => {
+    render(<Inicio config={base} agora={new Date('2026-12-05T12:00:00-03:00')} />)
+    expect(screen.getByText(/686 dias para o civil/)).toBeInTheDocument()
+    expect(screen.getByText(/693/)).toBeInTheDocument()
+  })
+  it('depois do civil, só a igreja continua contando', () => {
+    render(<Inicio config={base} agora={new Date('2028-10-25T12:00:00-03:00')} />)
+    expect(screen.queryByText(/dias para o civil/)).toBeNull()
+    expect(screen.getByText(/dias para o casamento/)).toBeInTheDocument()
+  })
 })

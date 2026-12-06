@@ -1,15 +1,19 @@
 /// <reference types="vitest/config" />
-import { defineConfig } from 'vite'
+import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
 
 // No modo demonstração (`vite --mode demo`), os módulos de dados trocam por versões em memória.
-const demo = ['auth', 'familias', 'config', 'importar', 'presentes'].map((m) => ({
+const demo = ['auth', 'familias', 'config', 'importar', 'presentes', 'ingressos'].map((m) => ({
   find: new RegExp(`^(.*)/data/${m}$`),
   replacement: `$1/data/${m}.demo`,
 }))
 
-export default defineConfig(({ mode }) => ({
+export default defineConfig(({ mode }) => {
+  if (mode === 'production' && !process.env.VITEST && !loadEnv(mode, process.cwd(), 'VITE_').VITE_FIREBASE_PROJECT_ID) {
+    console.warn('[aviso] Faltam as chaves do Firebase (.env.local): o site gerado nao vai conseguir salvar nem ler dados. Veja docs/publicacao.md.')
+  }
+  return {
   plugins: [
     react(),
     // O service worker só guarda o "casco" do app. Firestore e login sempre vão à rede.
@@ -78,4 +82,5 @@ export default defineConfig(({ mode }) => ({
     setupFiles: ['./tests/setup.ts'],
     include: ['tests/domain/**/*.test.ts', 'tests/ui/**/*.test.tsx', 'tests/rules/**/*.test.ts'],
   },
-}))
+}
+})

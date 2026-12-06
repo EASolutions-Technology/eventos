@@ -33,9 +33,11 @@ O primeiro acesso é criado à mão (depois os noivos podem cadastrar os outros 
 
 ## 4. Publicar as regras de segurança
 
-As regras estão em `firestore.rules`. No terminal, dentro da pasta do projeto:
+As regras estão em `firestore.rules`. No terminal, dentro da pasta do projeto (o primeiro comando instala as
+ferramentas na versão certa):
 
 ```powershell
+npm ci
 npx firebase login
 npx firebase deploy --only firestore:rules --project SEU-ID-DO-PROJETO
 ```
@@ -50,7 +52,6 @@ Copie `.env.example` para `.env.local` e preencha os 4 valores do passo 1. O arq
 ## 6. Conferir antes de gerar o site
 
 ```powershell
-npm ci
 npm run verificar
 ```
 
@@ -64,7 +65,8 @@ npm run build
 ```
 
 Copie **o conteúdo** da pasta `dist/` (não a pasta em si) para a raiz do endereço do portal, no servidor da
-EASolutions. O endereço precisa ter **HTTPS**: sem ele a câmera da portaria e a instalação no celular não funcionam.
+EASolutions. **Não apague os arquivos antigos de `assets/` na hora de publicar**: abas abertas na versão velha
+ainda pedem esses arquivos até recarregarem. O endereço precisa ter **HTTPS**: sem ele a câmera da portaria e a instalação no celular não funcionam.
 
 Peça ao servidor (ou no painel de hospedagem):
 
