@@ -6,7 +6,19 @@ import type { Presenca } from '../domain/tipos'
 
 export function ouvirFamilias(cb: (itens: ItemLista[]) => void): () => void {
   const emitir = () => {
-    const pessoas = pessoasDemo().map((p) => ({ ...p, token: TOKEN_DEMO }))
+    const pessoas = [
+      ...pessoasDemo().map((p) => ({ ...p, token: TOKEN_DEMO })),
+      {
+        token: 'OUTRAOUTRAOUTRAOUTRAOUTRAOUTRAOU',
+        codigo: 'C0005',
+        nome: 'Edu Solitário',
+        tipo: 'adulto' as const,
+        presenca: 'confirmado' as const,
+        situacao: 'aprovada' as const,
+        removida: false,
+        origem: 'planilha' as const,
+      },
+    ]
     cb(
       montarLista(
         [
@@ -14,7 +26,10 @@ export function ouvirFamilias(cb: (itens: ItemLista[]) => void): () => void {
           { token: 'OUTRAOUTRAOUTRAOUTRAOUTRAOUTRAOU', codigo: 'F002', nome: 'Edu Solitário', ativa: true },
         ],
         pessoas,
-        { F001: { token: TOKEN_DEMO, telefone: '(14) 99999-0000' }, F002: { token: 'OUTRAOUTRAOUTRAOUTRAOUTRAOUTRAOU' } },
+        {
+          F001: { token: TOKEN_DEMO, telefone: '(14) 99999-0000', convidadoDe: 'Alisson', mesa: 'Mesa 1' },
+          F002: { token: 'OUTRAOUTRAOUTRAOUTRAOUTRAOUTRAOU', convidadoDe: 'Thais', mesa: 'Mesa 2' },
+        },
       ),
     )
   }

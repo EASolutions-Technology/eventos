@@ -5,7 +5,15 @@ import Inicio from './Inicio'
 
 export const CHAVE_ULTIMO_CONVITE = 'ultimoConvite'
 
-/** Página inicial pública (sem token). Nunca fica em branco: carregando, erro e "em breve" têm texto. */
+const CONFIG_PADRAO: ConfigPublica = {
+  dataCivil: '2028-10-21',
+  igrejaData: '2028-10-28T11:00:00-03:00',
+  festaHora: '12:00',
+  roteiro: [],
+  mensagem: 'Em breve, mais informações sobre o casamento. Assim que os convites forem liberados, cada família receberá seu link pessoal para confirmar presença.',
+}
+
+/** Página inicial pública (sem token). Nunca fica em branco: carregando, erro e prévia padrão têm conteúdo. */
 export default function InicioPublico() {
   const [config, setConfig] = useState<ConfigPublica | null | undefined>(undefined)
   const [erro, setErro] = useState(false)
@@ -18,10 +26,13 @@ export default function InicioPublico() {
   } catch {
     convite = null
   }
-  const botao = convite && /^[0-9A-Za-z]{32}$/.test(convite) && (
-    <div className="inicio__retorno">
-      <a className="botao" href={`#/c/${convite}`}>Abrir meu convite</a>
-    </div>
+  const acoes = (
+    <footer className="inicio__rodape">
+      {convite && /^[0-9A-Za-z]{32}$/.test(convite) && (
+        <a className="botao" href={`#/c/${convite}`}>Abrir meu convite</a>
+      )}
+      <a className="botao botao--secundario" href="#/painel/presenca">Área dos noivos</a>
+    </footer>
   )
 
   if (erro) {
@@ -30,7 +41,7 @@ export default function InicioPublico() {
         <p className="eyebrow">Portal do casamento</p>
         <h1 className="inicio__nome">Alisson e Thais</h1>
         <p role="alert" className="aviso aviso--erro">Não foi possível carregar as informações. Tente de novo em instantes.</p>
-        {botao}
+        {acoes}
       </main>
     )
   }
@@ -44,14 +55,7 @@ export default function InicioPublico() {
     )
   }
   if (config === null) {
-    return (
-      <main className="inicio inicio--estado">
-        <p className="eyebrow">Outubro de 2028</p>
-        <h1 className="inicio__nome">Alisson e Thais</h1>
-        <p className="inicio__mensagem">Em breve, mais informações sobre o casamento.</p>
-        {botao}
-      </main>
-    )
+    return <Inicio config={CONFIG_PADRAO}>{acoes}</Inicio>
   }
-  return <Inicio config={config}>{botao}</Inicio>
+  return <Inicio config={config}>{acoes}</Inicio>
 }

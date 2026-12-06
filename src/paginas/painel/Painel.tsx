@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { Link, NavLink, Navigate, Route, Routes } from 'react-router-dom'
 import { sair } from '../../data/auth'
 import Aprovacoes from './Aprovacoes'
@@ -8,44 +9,68 @@ import Importar from './Importar'
 import Presenca from './Presenca'
 import PresentesAdmin from './PresentesAdmin'
 
-const MENU = [
-  { para: 'presenca', rotulo: 'Presença' },
-  { para: 'convidados', rotulo: 'Convidados' },
-  { para: 'aprovacoes', rotulo: 'Aprovações' },
-  { para: 'presentes', rotulo: 'Presentes' },
-  { para: 'importar', rotulo: 'Importar' },
-  { para: 'evento', rotulo: 'Evento' },
+const Icone = ({ d }: { d: string }) => (
+  <svg className="painel__icone" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d={d} />
+  </svg>
+)
+
+const MENU: { para: string; rotulo: string; icone: ReactNode }[] = [
+  { para: 'presenca', rotulo: 'Presença', icone: <Icone d="M9 11l3 3L22 4M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" /> },
+  { para: 'convidados', rotulo: 'Convidados', icone: <Icone d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M9 7a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" /> },
+  { para: 'aprovacoes', rotulo: 'Aprovações', icone: <Icone d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M8.5 7a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM20 8v6M23 11h-6" /> },
+  { para: 'presentes', rotulo: 'Presentes', icone: <Icone d="M20 12v10H4V12M2 7h20v5H2zM12 22V7M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7zM12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z" /> },
+  { para: 'importar', rotulo: 'Importar', icone: <Icone d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12" /> },
+  { para: 'evento', rotulo: 'Evento', icone: <Icone d="M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z" /> },
 ]
 
 export default function Painel() {
   return (
     <Acesso exigir="noivo">
-      <header className="painel__barra">
-        <div className="painel__barra-topo">
-          <div className="painel__identidade">
-            <span className="painel__marca">Alisson &amp; Thais</span>
-            <span className="painel__submarca">Painel</span>
+      <div className="painel__shell">
+        <aside className="painel__barra">
+          <div className="painel__barra-topo">
+            <div className="painel__identidade">
+              <span className="painel__monograma" aria-hidden="true">A &amp; T</span>
+              <div>
+                <span className="painel__marca">Alisson &amp; Thais</span>
+                <span className="painel__submarca">Painel · 2028</span>
+              </div>
+            </div>
+            <div className="painel__atalhos-mobile">
+              <Link className="botao botao--secundario" to="/portaria">Portaria</Link>
+              <button type="button" className="confirmacao__discreto" onClick={() => sair()}>Sair</button>
+            </div>
           </div>
-          <div className="painel__atalhos-topo">
-            <Link className="botao botao--secundario" to="/portaria">Portaria</Link>
-            <button type="button" className="confirmacao__discreto" onClick={() => sair()}>Sair</button>
+
+          <nav className="painel__menu" aria-label="Painel dos noivos">
+            {MENU.map((m) => (
+              <NavLink key={m.para} to={`/painel/${m.para}`}>
+                {m.icone}
+                <span>{m.rotulo}</span>
+              </NavLink>
+            ))}
+          </nav>
+
+          <div className="painel__rodape">
+            <Link className="botao botao--secundario" to="/portaria">Abrir Portaria</Link>
+            <Link className="botao confirmacao__discreto" to="/">Ver página inicial</Link>
+            <button type="button" className="confirmacao__discreto" onClick={() => sair()}>Sair da conta</button>
           </div>
+        </aside>
+
+        <div className="painel__conteudo">
+          <Routes>
+            <Route path="presenca" element={<Presenca />} />
+            <Route path="convidados" element={<Convidados />} />
+            <Route path="aprovacoes" element={<Aprovacoes />} />
+            <Route path="presentes" element={<PresentesAdmin />} />
+            <Route path="importar" element={<Importar />} />
+            <Route path="evento" element={<Evento />} />
+            <Route path="*" element={<Navigate to="/painel/presenca" replace />} />
+          </Routes>
         </div>
-        <nav className="painel__menu" aria-label="Painel dos noivos">
-          {MENU.map((m) => (
-            <NavLink key={m.para} to={`/painel/${m.para}`}>{m.rotulo}</NavLink>
-          ))}
-        </nav>
-      </header>
-      <Routes>
-        <Route path="presenca" element={<Presenca />} />
-        <Route path="convidados" element={<Convidados />} />
-        <Route path="aprovacoes" element={<Aprovacoes />} />
-        <Route path="presentes" element={<PresentesAdmin />} />
-        <Route path="importar" element={<Importar />} />
-        <Route path="evento" element={<Evento />} />
-        <Route path="*" element={<Navigate to="/painel/presenca" replace />} />
-      </Routes>
+      </div>
     </Acesso>
   )
 }

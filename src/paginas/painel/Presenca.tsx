@@ -12,6 +12,9 @@ const RESPOSTAS: { rotulo: string; valor: RespostaPresenca }[] = [
   { rotulo: 'Sem resposta', valor: 'aguardando' },
 ]
 
+type FiltroStatus = 'todos' | 'confirmado' | 'nao' | 'aguardando' | 'pendentes'
+type Ordem = 'familia' | 'grupo' | 'alfabetica'
+
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`
 
 async function baixarPlanilha(itens: ItemLista[]) {
@@ -23,11 +26,45 @@ async function baixarPlanilha(itens: ItemLista[]) {
 function Painel() {
   const [itens, setItens] = useState<ItemLista[] | null>(null)
   const [busca, setBusca] = useState('')
+  const [grupo, setGrupo] = useState<string>('todos')
+  const [status, setStatus] = useState<FiltroStatus>('todos')
+  const [ordem, setOrdem] = useState<Ordem>('familia')
   const [erro, setErro] = useState('')
 
   useEffect(() => ouvirFamilias(setItens, () => setErro('Não foi possível carregar os convidados.')), [])
-  const visiveis = useMemo(() => filtrarLista(itens ?? [], busca), [itens, busca])
   const geral = useMemo(() => resumir((itens ?? []).flatMap((i) => i.pessoas)), [itens])
+
+  const grupos = useMemo(() => {
+    const mapa = new Map<string, number>()
+    for (const i of itens ?? []) {
+      const g = i.convidadoDe?.trim() || 'Sem grupo'
+      mapa.set(g, (mapa.get(g) ?? 0) + 1)
+    }
+    return [...mapa.entries()].sort(([a], [b]) => a.localeCompare(b, 'pt-BR'))
+  }, [itens])
+
+  const visiveis = useMemo(() => {
+    const filtrados = filtrarLista(itens ?? [], busca).filter((i) => {
+      if (grupo !== 'todos') {
+        const g = i.convidadoDe?.trim() || 'Sem grupo'
+        if (g !== grupo) return false
+      }
+      if (status === 'confirmado' && i.resumo.confirmado === 0) return false
+      if (status === 'nao' && i.resumo.nao === 0) return false
+      if (status === 'aguardando' && i.resumo.aguardando === 0) return false
+      if (status === 'pendentes' && i.resumo.pendentes === 0) return false
+      return true
+    })
+    if (ordem === 'familia') {
+      return [...filtrados].sort((a, b) => Number(b.pessoas.length > 1) - Number(a.pessoas.length > 1) || a.codigo.localeCompare(b.codigo))
+    }
+    if (ordem === 'grupo') {
+      return [...filtrados].sort((a, b) =>
+        (a.convidadoDe ?? 'ZZZ').localeCompare(b.convidadoDe ?? 'ZZZ', 'pt-BR') || a.codigo.localeCompare(b.codigo),
+      )
+    }
+    return filtrados
+  }, [itens, busca, grupo, status, ordem])
 
   async function mudar(token: string, codigo: string, valor: RespostaPresenca) {
     setErro('')
@@ -42,7 +79,7 @@ function Painel() {
     <main className="convidados">
       <div className="painel__cabecalho">
         <div>
-          <p className="eyebrow">Acompanhamento</p>
+          <p className="eyebrow">Acompanhamento em tempo real</p>
           <h1>Presença</h1>
         </div>
         <button type="button" className="botao--secundario" onClick={() => itens && baixarPlanilha(itens)} disabled={!itens}>
@@ -73,20 +110,75 @@ function Painel() {
         {geral.criancasSemIdade > 0 && <p className="convidados__aviso">{plural(geral.criancasSemIdade, 'criança', 'crianças')} sem idade informada</p>}
       </section>
 
-      <div className="painel__busca">
-        <label htmlFor="busca-presenca">Buscar</label>
-        <input id="busca-presenca" type="search" placeholder="Nome da família ou convidado" value={busca} onChange={(e) => setBusca(e.target.value)} />
-      </div>
+      <section className="painel__filtros" aria-label="Filtros de presença">
+        <div className="painel__filtros-linha">
+          <div className="painel__busca">
+            <label htmlFor="busca-presenca">Buscar</label>
+            <input id="busca-presenca" type="search" placeholder="Família, pessoa, grupo ou mesa" value={busca} onChange={(e) => setBusca(e.target.value)} />
+          </div>
+          <div className="campo painel__filtro-select">
+            <label htmlFor="ordem-presenca">Organizar por</label>
+            <select id="ordem-presenca" value={ordem} onChange={(e) => setOrdem(e.target.value as Ordem)}>
+              <option value="familia">Agrupado por família</option>
+              <option value="grupo">Grupo (Convidado de)</option>
+              <option value="alfabetica">Nome da família (A–Z)</option>
+            </select>
+          </div>
+        </div>
+
+        <div className="painel__filtros-chips">
+          {grupos.length > 0 && (
+            <div className="painel__chip-grupo" role="group" aria-label="Filtrar por grupo">
+              <span className="painel__chip-titulo">Grupo:</span>
+              <button type="button" className="chip" aria-pressed={grupo === 'todos'} onClick={() => setGrupo('todos')}>
+                Todos ({itens?.length ?? 0})
+              </button>
+              {grupos.map(([nomeGrupo, qtd]) => (
+                <button key={nomeGrupo} type="button" className="chip" aria-pressed={grupo === nomeGrupo} onClick={() => setGrupo(nomeGrupo)}>
+                  {nomeGrupo} ({qtd})
+                </button>
+              ))}
+            </div>
+          )}
+
+          <div className="painel__chip-grupo" role="group" aria-label="Filtrar por status">
+            <span className="painel__chip-titulo">Status:</span>
+            {([
+              ['todos', 'Todos'],
+              ['confirmado', 'Confirmados'],
+              ['nao', 'Não vão'],
+              ['aguardando', 'Sem resposta'],
+              ['pendentes', 'Pendentes'],
+            ] as const).map(([v, r]) => (
+              <button key={v} type="button" className="chip" aria-pressed={status === v} onClick={() => setStatus(v)}>
+                {r}
+              </button>
+            ))}
+          </div>
+        </div>
+      </section>
 
       {erro && <p role="alert">{erro}</p>}
       {itens === null && !erro && <p role="status" className="estado-carregando">Carregando…</p>}
+      {itens && visiveis.length === 0 && (
+        <div className="painel__vazio">
+          <p>{itens.length === 0 ? 'Nenhum convidado importado ainda. Use a aba Importar para carregar sua planilha.' : 'Nenhuma família encontrada com os filtros atuais.'}</p>
+        </div>
+      )}
       <ul className="convidados__lista">
         {visiveis.map((i) => {
           const r = resumir(i.pessoas)
           return (
             <li key={i.token} className="convidados__cartao">
               <div className="convidados__cartao-topo">
-                <h2>{i.nome}</h2>
+                <div>
+                  <div className="convidados__etiquetas">
+                    <span className="selo selo--codigo">{i.codigo}</span>
+                    {i.convidadoDe && <span className="selo selo--grupo">{i.convidadoDe}</span>}
+                    {i.mesa && <span className="selo selo--mesa">{i.mesa}</span>}
+                  </div>
+                  <h2>{i.nome}</h2>
+                </div>
                 <p className="convidados__resumo">
                   {r.confirmados} vão · {r.naoVao} não vão · {r.semResposta} sem resposta
                   {r.pendentes > 0 && ` · ${r.pendentes} aguardando aprovação`}

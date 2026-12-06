@@ -11,7 +11,7 @@ import type { Pessoa, Presenca } from '../domain/tipos'
 type Estado = {
   familias: { token: string; codigo: string; nome: string; ativa: boolean }[]
   pessoas: (Pessoa & { token: string })[]
-  privado: Record<string, { token: string; telefone?: string }>
+  privado: Record<string, { token: string; telefone?: string; convidadoDe?: string; mesa?: string }>
 }
 
 /** Lista em tempo real (só famílias ativas). Devolve a função que para de ouvir. */
@@ -35,7 +35,7 @@ export function ouvirFamilias(cb: (itens: ItemLista[]) => void, aoFalhar?: (e: E
     }, falha),
     onSnapshot(collection(db, 'privado'), (s) => {
       estado.privado = {}
-      s.forEach((d) => (estado.privado[d.id] = d.data() as { token: string; telefone?: string }))
+      s.forEach((d) => (estado.privado[d.id] = d.data() as { token: string; telefone?: string; convidadoDe?: string; mesa?: string }))
       pronto.privado = true
       emitir()
     }, falha),

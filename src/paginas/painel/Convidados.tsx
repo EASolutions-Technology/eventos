@@ -3,9 +3,31 @@ import { ouvirFamilias, trocarLink } from '../../data/familias'
 import { formatarIdade } from '../../domain/idade'
 import { filtrarLista, type ItemLista } from '../../domain/lista'
 import { linkFamilia, linkWhatsApp, montarMensagem } from '../../domain/links'
+import type { Pessoa } from '../../domain/tipos'
 import Acesso from './Acesso'
 
 const base = () => window.location.origin + window.location.pathname
+type FiltroStatus = 'todos' | 'confirmado' | 'nao' | 'aguardando' | 'pendentes'
+type FiltroComposicao = 'todos' | 'familias' | 'individuais'
+type Ordem = 'alfabetica' | 'familia' | 'grupo'
+
+const rotuloPresenca = (p: Pessoa) =>
+  p.situacao === 'pendente'
+    ? 'Pendente'
+    : p.presenca === 'confirmado'
+      ? 'Vai'
+      : p.presenca === 'nao'
+        ? 'Não vai'
+        : 'Sem resposta'
+
+const classePresenca = (p: Pessoa) =>
+  p.situacao === 'pendente'
+    ? 'selo--pendente'
+    : p.presenca === 'confirmado'
+      ? 'selo--confirmado'
+      : p.presenca === 'nao'
+        ? 'selo--nao'
+        : 'selo--aguardando'
 
 function Cartao({ item }: { item: ItemLista }) {
   const [token, setToken] = useState(item.token)
@@ -31,22 +53,37 @@ function Cartao({ item }: { item: ItemLista }) {
   return (
     <li className="convidados__cartao">
       <div className="convidados__cartao-topo">
-        <h2>{item.nome}</h2>
+        <div>
+          <div className="convidados__etiquetas">
+            <span className="selo selo--codigo">{item.codigo}</span>
+            {item.convidadoDe && <span className="selo selo--grupo">{item.convidadoDe}</span>}
+            {item.mesa && <span className="selo selo--mesa">{item.mesa}</span>}
+          </div>
+          <h2>{item.nome}</h2>
+        </div>
         <p className="convidados__resumo">
           {item.pessoas.length} {item.pessoas.length === 1 ? 'pessoa' : 'pessoas'} · {r.confirmado} vão · {r.nao} não vão · {r.aguardando} sem resposta
           {r.pendentes > 0 && ` · ${r.pendentes} aguardando aprovação`}
         </p>
       </div>
-      {item.pessoas.some((p) => p.tipo === 'crianca') && (
-        <p className="convidados__resumo">
-          Crianças: {item.pessoas.filter((p) => p.tipo === 'crianca').map((p) => `${p.nome} (${p.idade !== undefined ? formatarIdade(p.idade) : 'idade não informada'})`).join(', ')}
-        </p>
+
+      {item.pessoas.length > 0 && (
+        <ul className="convidados__membros" aria-label={`Integrantes de ${item.nome}`}>
+          {item.pessoas.map((p) => (
+            <li key={p.codigo} className="convidados__membro">
+              <span>
+                <strong className="convidados__membro-nome">
+                  {p.nome}
+                  {p.tipo === 'crianca' ? ` (${p.idade !== undefined ? formatarIdade(p.idade) : 'idade não informada'})` : ''}
+                </strong>
+                {p.nomeAnterior && <span className="convidados__resumo"> · antes: {p.nomeAnterior}</span>}
+              </span>
+              <span className={`selo ${classePresenca(p)}`}>{rotuloPresenca(p)}</span>
+            </li>
+          ))}
+        </ul>
       )}
-      {item.pessoas.some((p) => p.nomeAnterior) && (
-        <p className="convidados__resumo">
-          Nomes corrigidos: {item.pessoas.filter((p) => p.nomeAnterior).map((p) => `${p.nome} (antes: ${p.nomeAnterior})`).join(', ')}
-        </p>
-      )}
+
       {item.privadoDesatualizado && <p className="convidados__aviso">Reimporte a planilha: o telefone está ligado a um link antigo.</p>}
       <p className="convidados__link">{link}</p>
       <div className="convidados__acoes">
@@ -66,28 +103,133 @@ function Cartao({ item }: { item: ItemLista }) {
 function Lista() {
   const [itens, setItens] = useState<ItemLista[] | null>(null)
   const [busca, setBusca] = useState('')
+  const [grupo, setGrupo] = useState<string>('todos')
+  const [status, setStatus] = useState<FiltroStatus>('todos')
+  const [composicao, setComposicao] = useState<FiltroComposicao>('todos')
+  const [ordem, setOrdem] = useState<Ordem>('alfabetica')
   const [erro, setErro] = useState('')
 
   useEffect(() => ouvirFamilias(setItens, () => setErro('Não foi possível carregar os convidados.')), [])
-  const visiveis = useMemo(() => filtrarLista(itens ?? [], busca), [itens, busca])
+
+  const grupos = useMemo(() => {
+    const mapa = new Map<string, number>()
+    for (const i of itens ?? []) {
+      const g = i.convidadoDe?.trim() || 'Sem grupo'
+      mapa.set(g, (mapa.get(g) ?? 0) + 1)
+    }
+    return [...mapa.entries()].sort(([a], [b]) => a.localeCompare(b, 'pt-BR'))
+  }, [itens])
+
+  const visiveis = useMemo(() => {
+    const filtrados = filtrarLista(itens ?? [], busca).filter((i) => {
+      if (grupo !== 'todos') {
+        const g = i.convidadoDe?.trim() || 'Sem grupo'
+        if (g !== grupo) return false
+      }
+      if (composicao === 'familias' && i.pessoas.length < 2) return false
+      if (composicao === 'individuais' && i.pessoas.length !== 1) return false
+      if (status === 'confirmado' && i.resumo.confirmado === 0) return false
+      if (status === 'nao' && i.resumo.nao === 0) return false
+      if (status === 'aguardando' && i.resumo.aguardando === 0) return false
+      if (status === 'pendentes' && i.resumo.pendentes === 0) return false
+      return true
+    })
+    if (ordem === 'familia') {
+      return [...filtrados].sort((a, b) => Number(b.pessoas.length > 1) - Number(a.pessoas.length > 1) || a.codigo.localeCompare(b.codigo))
+    }
+    if (ordem === 'grupo') {
+      return [...filtrados].sort((a, b) =>
+        (a.convidadoDe ?? 'ZZZ').localeCompare(b.convidadoDe ?? 'ZZZ', 'pt-BR') || a.codigo.localeCompare(b.codigo),
+      )
+    }
+    return filtrados
+  }, [itens, busca, grupo, status, composicao, ordem])
+
+  const totalPessoasVisiveis = useMemo(() => visiveis.reduce((s, i) => s + i.pessoas.length, 0), [visiveis])
 
   return (
     <main className="convidados">
       <div className="painel__cabecalho">
         <div>
-          <p className="eyebrow">Envio de convites</p>
+          <p className="eyebrow">Envio de convites · Agrupado por família</p>
           <h1>Convidados</h1>
         </div>
-        {itens && <p className="convidados__resumo">{visiveis.length} de {itens.length} grupos</p>}
+        {itens && (
+          <p className="convidados__resumo">
+            {visiveis.length} de {itens.length} famílias · {totalPessoasVisiveis} {totalPessoasVisiveis === 1 ? 'pessoa' : 'pessoas'}
+          </p>
+        )}
       </div>
-      <div className="painel__busca">
-        <label htmlFor="busca-convidados">Buscar</label>
-        <input id="busca-convidados" type="search" placeholder="Nome da família ou convidado" value={busca} onChange={(e) => setBusca(e.target.value)} />
-      </div>
+
+      <section className="painel__filtros" aria-label="Filtros de convidados">
+        <div className="painel__filtros-linha">
+          <div className="painel__busca">
+            <label htmlFor="busca-convidados">Buscar</label>
+            <input id="busca-convidados" type="search" placeholder="Família, pessoa, grupo ou mesa" value={busca} onChange={(e) => setBusca(e.target.value)} />
+          </div>
+          <div className="campo painel__filtro-select">
+            <label htmlFor="ordem-convidados">Organizar por</label>
+            <select id="ordem-convidados" value={ordem} onChange={(e) => setOrdem(e.target.value as Ordem)}>
+              <option value="alfabetica">Nome da família (A–Z)</option>
+              <option value="familia">Famílias agrupadas (código)</option>
+              <option value="grupo">Grupo (Convidado de)</option>
+            </select>
+          </div>
+          <div className="campo painel__filtro-select">
+            <label htmlFor="composicao-convidados">Tipo</label>
+            <select id="composicao-convidados" value={composicao} onChange={(e) => setComposicao(e.target.value as FiltroComposicao)}>
+              <option value="todos">Todos os grupos</option>
+              <option value="familias">Somente famílias (2+)</option>
+              <option value="individuais">Somente individuais (1)</option>
+            </select>
+          </div>
+        </div>
+
+        <div className="painel__filtros-chips">
+          {grupos.length > 0 && (
+            <div className="painel__chip-grupo" role="group" aria-label="Filtrar por grupo">
+              <span className="painel__chip-titulo">Grupo:</span>
+              <button type="button" className="chip" aria-pressed={grupo === 'todos'} onClick={() => setGrupo('todos')}>
+                Todos ({itens?.length ?? 0})
+              </button>
+              {grupos.map(([nomeGrupo, qtd]) => (
+                <button key={nomeGrupo} type="button" className="chip" aria-pressed={grupo === nomeGrupo} onClick={() => setGrupo(nomeGrupo)}>
+                  {nomeGrupo} ({qtd})
+                </button>
+              ))}
+            </div>
+          )}
+
+          <div className="painel__chip-grupo" role="group" aria-label="Filtrar por presença">
+            <span className="painel__chip-titulo">Status:</span>
+            {([
+              ['todos', 'Todos'],
+              ['confirmado', 'Confirmados'],
+              ['nao', 'Não vão'],
+              ['aguardando', 'Sem resposta'],
+              ['pendentes', 'Pendentes'],
+            ] as const).map(([v, r]) => (
+              <button key={v} type="button" className="chip" aria-pressed={status === v} onClick={() => setStatus(v)}>
+                {r}
+              </button>
+            ))}
+          </div>
+        </div>
+      </section>
+
       {erro && <p role="alert">{erro}</p>}
       {itens === null && !erro && <p role="status" className="estado-carregando">Carregando…</p>}
-      {itens && visiveis.length === 0 && <p className="convidados__resumo">Nenhum convidado encontrado.</p>}
-      <ul className="convidados__lista">
+      {itens && visiveis.length === 0 && (
+        <div className="painel__vazio">
+          <p>Nenhum convidado encontrado com os filtros atuais.</p>
+          {(busca || grupo !== 'todos' || status !== 'todos' || composicao !== 'todos') && (
+            <button type="button" className="botao--secundario" onClick={() => { setBusca(''); setGrupo('todos'); setStatus('todos'); setComposicao('todos') }}>
+              Limpar filtros
+            </button>
+          )}
+        </div>
+      )}
+      <ul className="convidados__lista convidados__lista--grade">
         {visiveis.map((i) => <Cartao key={i.token} item={i} />)}
       </ul>
     </main>
