@@ -2174,4 +2174,12 @@ button.filtros__alternar:hover:not(:disabled) {
 .presentes__valor { margin: 0; font-family: var(--fonte-titulo); font-size: 1.6rem; font-variant-numeric: tabular-nums; }
 .presentes__valor-total { font-family: var(--fonte-texto); font-size: 0.9rem; color: var(--tinta-suave); }
 .presentes-admin__previa-convidado { display: grid; gap: 1rem; }
+.presentes__foto-link { display: block; max-width: 20rem; }
+.presentes__loja-nome { margin: 0.15rem 0 0; font-size: 0.85rem; color: var(--tinta-suave); overflow-wrap: anywhere; }
+.presentes-admin__pix { margin-bottom: 1.25rem; }
+.presentes-admin__produto { display: grid; grid-template-columns: 6rem minmax(0, 1fr); gap: 0.9rem; align-items: start; }
+.presentes-admin__produto .presentes__foto { width: 6rem; font-size: 0.75rem; text-align: center; }
+.presentes-admin__produto-dados h2 { margin: 0 0 0.2rem; }
+.presentes-admin__produto-dados .presentes__valor { font-size: 1.25rem; }
+.presentes-admin__anuncio { display: inline-flex; align-items: center; min-height: 44px; overflow-wrap: anywhere; }
 .presentes-admin__previa { display: block; width: 7.5rem; height: 7.5rem; object-fit: contain; background: #fff; border: 1px solid var(--linha); border-radius: 6px; margin-top: 0.5rem; }

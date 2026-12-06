@@ -51,6 +51,12 @@ export function rotuloLoja(link: string | undefined): string {
   }
 }
 
+/** Endereço da loja para mostrar ao lado do botão ("mercadolivre.com.br"); undefined se o link não é seguro. */
+export function lojaDe(link: string | undefined): string | undefined {
+  const seguro = linkSeguro(link)
+  return seguro ? new URL(seguro).hostname.toLowerCase().replace(/^www\./, '') : undefined
+}
+
 /** Lê um valor digitado em reais: "1.234,56", "R$ 150", "99.90". Vazio dá undefined; inválido dá NaN. */
 export function lerValor(texto: string): number | undefined {
   const t = texto.replace(/R\$/gi, '').replace(/\s/g, '')

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { chavePixPublica, validarEvento } from '../../src/domain/evento'
+import { chavePixPublica, validarEvento, validarPix } from '../../src/domain/evento'
 import { reduzirFoto } from '../../src/domain/foto'
 
-const ok = { mensagem: 'Oi', pixChave: '', pixNome: '', dataLimite: null as Date | null, igrejaData: '2028-10-28T11:00:00-03:00' }
+const ok = { mensagem: 'Oi', dataLimite: null as Date | null, igrejaData: '2028-10-28T11:00:00-03:00' }
 
 describe('validarEvento', () => {
   it('aceita dados simples', () => {
@@ -11,16 +11,20 @@ describe('validarEvento', () => {
   it('mensagem com mais de 1000 caracteres', () => {
     expect(validarEvento({ ...ok, mensagem: 'a'.repeat(1001) }).erros).not.toEqual([])
   })
-  it('Pix com chave exige nome; chave com mais de 77 caracteres é recusada', () => {
-    expect(validarEvento({ ...ok, pixChave: 'abc' }).erros).not.toEqual([])
-    expect(validarEvento({ ...ok, pixChave: 'abc', pixNome: 'Fulano' }).erros).toEqual([])
-    expect(validarEvento({ ...ok, pixChave: 'a'.repeat(78), pixNome: 'F' }).erros).not.toEqual([])
-  })
   it('data limite depois da igreja é erro; no passado é só aviso', () => {
     expect(validarEvento({ ...ok, dataLimite: new Date('2029-01-01T00:00:00-03:00') }).erros).not.toEqual([])
     const r = validarEvento({ ...ok, dataLimite: new Date('2020-01-01T00:00:00-03:00') })
     expect(r.erros).toEqual([])
     expect(r.avisos).not.toEqual([])
+  })
+})
+
+describe('validarPix', () => {
+  it('chave exige nome; chave com mais de 77 caracteres é recusada; vazio apaga o Pix', () => {
+    expect(validarPix('abc', '')).not.toEqual([])
+    expect(validarPix('abc', 'Fulano')).toEqual([])
+    expect(validarPix('a'.repeat(78), 'F')).not.toEqual([])
+    expect(validarPix('', '')).toEqual([])
   })
 })
 

@@ -1,12 +1,68 @@
 import { useEffect, useMemo, useState } from 'react'
+import { lerPix, salvarPix } from '../../data/config'
 import { ouvirConfigPublica } from '../../data/convidado'
 import { ouvirFamilias } from '../../data/familias'
 import { definirAtivo, liberar, liberarVaga, marcarPago, ouvirPresentes, ouvirReservasAdmin, salvarPresente, type PresenteComVagas, type ReservaLida } from '../../data/presentes'
+import { chavePixPublica, validarPix } from '../../domain/evento'
 import type { ItemLista } from '../../domain/lista'
-import { imagemSegura, lerValor, linkSeguro, rotuloLoja, validarPresente, vagasLivres, type DadosPresente } from '../../domain/presentes'
+import { imagemSegura, lerValor, linkSeguro, lojaDe, rotuloLoja, validarPresente, vagasLivres, type DadosPresente } from '../../domain/presentes'
 import type { ConfigPublica } from '../../domain/tipos'
-import CartaoPresente from '../convidado/CartaoPresente'
+import CartaoPresente, { Foto, real } from '../convidado/CartaoPresente'
 import Acesso from './Acesso'
+
+/** Chave Pix mostrada no topo da lista de presentes, com o botão "Copiar Pix". */
+function CartaoPix() {
+  const [chave, setChave] = useState('')
+  const [nome, setNome] = useState('')
+  const [carregado, setCarregado] = useState(false)
+  const [msg, setMsg] = useState('')
+  useEffect(() => {
+    lerPix()
+      .then((p) => { setChave(p.pixChave); setNome(p.pixNome); setCarregado(true) })
+      .catch(() => setMsg('Não foi possível carregar o Pix.'))
+  }, [])
+  const erros = validarPix(chave, nome)
+
+  async function salvar() {
+    if (!carregado || erros.length) return
+    try {
+      await salvarPix({ pixChave: chave, pixNome: nome })
+      setMsg(chave.trim() ? 'Pix salvo.' : 'Pix removido: o convidado não vê mais o bloco de Pix.')
+    } catch {
+      setMsg('Não foi possível salvar o Pix. Tente de novo.')
+    }
+  }
+
+  return (
+    <section className="painel__form-cartao presentes-admin__pix" aria-label="Pix para presentes">
+      <h2>Pix para presentes</h2>
+      <p className="importar__meta">Aparece no topo da lista de presentes, com o botão “Copiar Pix”. Deixe a chave vazia para não mostrar Pix.</p>
+      <div className="painel__grade-2">
+        <div className="campo">
+          <label htmlFor="pix-chave">Chave Pix</label>
+          <input id="pix-chave" value={chave} maxLength={77} autoComplete="off" onChange={(e) => { setChave(e.target.value); setMsg('') }} />
+        </div>
+        <div className="campo">
+          <label htmlFor="pix-nome">Nome de quem recebe o Pix</label>
+          <input id="pix-nome" value={nome} maxLength={80} onChange={(e) => { setNome(e.target.value); setMsg('') }} />
+        </div>
+      </div>
+      {chavePixPublica(chave) && (
+        <p role="note" className="evento__aviso">Esta chave ficará visível para qualquer pessoa. Prefira uma chave aleatória.</p>
+      )}
+      {erros.map((e) => <p key={e} role="alert">{e}</p>)}
+      <div className="convidados__acoes">
+        <button type="button" onClick={salvar} disabled={!carregado || erros.length > 0}>Salvar Pix</button>
+        {msg && <p role="status" className={msg.startsWith('Não') ? 'convidados__resumo' : 'aviso aviso--sucesso'}>{msg}</p>}
+      </div>
+    </section>
+  )
+}
+
+const textoValor = (p: PresenteComVagas) =>
+  p.tipo === 'cota' && p.valorCota
+    ? `Cota de ${real(p.valorCota)}${p.valor ? ` · total ${real(p.valor)}` : ''}`
+    : p.valor ? real(p.valor) : 'Sem valor'
 
 /** A lista exatamente como o convidado vê (só os ativos), sem reservar de verdade. */
 function PreviaConvidado({ presentes }: { presentes: PresenteComVagas[] }) {
@@ -28,7 +84,7 @@ function PreviaConvidado({ presentes }: { presentes: PresenteComVagas[] }) {
           </div>
         </section>
       ) : (
-        <p className="convidados__aviso">Sem chave Pix: o bloco de Pix não aparece para o convidado. Cadastre em Evento.</p>
+        <p className="convidados__aviso">Sem chave Pix: o bloco de Pix não aparece para o convidado. Cadastre em Gerenciar → Pix para presentes.</p>
       )}
       {visiveis.length === 0 ? (
         <div className="painel__vazio"><p>Nenhum presente ativo: o convidado vê a lista vazia.</p></div>
@@ -137,6 +193,8 @@ function Painel() {
 
       {vista === 'previa' && presentes && <PreviaConvidado presentes={presentes} />}
 
+      {vista === 'gerenciar' && <CartaoPix />}
+
       {vista === 'gerenciar' && <div className="presentes-admin__layout">
         <form className="painel__form-cartao presentes-admin__form" onSubmit={(e) => { e.preventDefault(); enviar() }}>
           <h2>{editando ? 'Editar presente' : 'Novo presente'}</h2>
@@ -201,14 +259,22 @@ function Painel() {
               const orfas = p.ocupadas.filter((n) => !comReserva.has(n))
               return (
                 <li key={p.id} className="convidados__cartao">
-                  <div className="convidados__cartao-topo">
-                    <h2>{p.titulo}</h2>
-                    <p className="convidados__resumo">
-                      {p.tipo === 'cota' ? `Cota · ${p.quantidade} no total` : 'Item'} · {vagasLivres(p, p.ocupadas).length} livres
-                      {!p.ativo && ' · escondido dos convidados'}
-                      {p.link && !linkSeguro(p.link) && ' · link inválido'}
-                      {p.valor ? ` · R$ ${p.valor.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}` : ''}
-                    </p>
+                  <div className="presentes-admin__produto">
+                    <Foto imagem={p.imagem} />
+                    <div className="presentes-admin__produto-dados">
+                      <h2>{p.titulo}</h2>
+                      <p className="presentes__valor">{textoValor(p)}</p>
+                      <p className="convidados__resumo">
+                        {p.tipo === 'cota' ? `Cota · ${p.quantidade} no total` : 'Item'} · {vagasLivres(p, p.ocupadas).length} livres
+                        {!p.ativo && ' · escondido dos convidados'}
+                        {p.link && !linkSeguro(p.link) && ' · link inválido'}
+                      </p>
+                      {lojaDe(p.link) && (
+                        <a className="presentes-admin__anuncio" href={linkSeguro(p.link)} target="_blank" rel="noopener noreferrer" aria-label={`Abrir o anúncio de ${p.titulo} (abre em nova aba)`}>
+                          Abrir anúncio · {lojaDe(p.link)}
+                        </a>
+                      )}
+                    </div>
                   </div>
                   {(!p.imagem || !p.link || !p.valor) && (
                     <p className="convidados__aviso">

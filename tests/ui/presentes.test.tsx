@@ -15,6 +15,8 @@ const d = vi.hoisted(() => ({
   liberarVaga: vi.fn(),
   ouvirConfigPublica: vi.fn(),
   ouvirFamilias: vi.fn(),
+  lerPix: vi.fn(),
+  salvarPix: vi.fn(),
   emitirPresentes: (_: unknown) => {},
   emitirReservas: (_: unknown) => {},
   emitirConfig: (_: unknown) => {},
@@ -24,6 +26,7 @@ const sessao = vi.hoisted(() => ({ atual: { estado: 'logado', email: 'n@t.com', 
 vi.mock('../../src/data/presentes', () => d)
 vi.mock('../../src/data/convidado', () => ({ ouvirConfigPublica: d.ouvirConfigPublica }))
 vi.mock('../../src/data/familias', () => ({ ouvirFamilias: d.ouvirFamilias }))
+vi.mock('../../src/data/config', () => ({ lerPix: d.lerPix, salvarPix: d.salvarPix }))
 vi.mock('../../src/data/auth', () => ({ usarSessao: () => sessao.atual, entrarComGoogle: vi.fn(), sair: vi.fn() }))
 
 import Presentes from '../../src/paginas/convidado/Presentes'
@@ -49,7 +52,9 @@ function abrir() {
 const em = (fn: () => void) => act(fn)
 
 beforeEach(() => {
-  for (const f of [d.ouvirPresentes, d.ouvirReservasDaFamilia, d.ouvirReservasAdmin, d.reservar, d.salvarPresente, d.definirAtivo, d.marcarPago, d.liberar, d.liberarVaga, d.ouvirConfigPublica, d.ouvirFamilias]) f.mockReset()
+  for (const f of [d.ouvirPresentes, d.ouvirReservasDaFamilia, d.ouvirReservasAdmin, d.reservar, d.salvarPresente, d.definirAtivo, d.marcarPago, d.liberar, d.liberarVaga, d.ouvirConfigPublica, d.ouvirFamilias, d.lerPix, d.salvarPix]) f.mockReset()
+  d.lerPix.mockResolvedValue({ pixChave: '', pixNome: '' })
+  d.salvarPix.mockResolvedValue(undefined)
   d.ouvirPresentes.mockImplementation((_o: unknown, cb: (x: unknown) => void) => { d.emitirPresentes = cb; return () => {} })
   d.ouvirReservasDaFamilia.mockImplementation((_t: string, cb: (x: unknown) => void) => { d.emitirReservas = cb; return () => {} })
   d.ouvirReservasAdmin.mockImplementation((cb: (x: unknown) => void) => { d.emitirReservas = cb; return () => {} })
@@ -167,6 +172,16 @@ describe('Presentes (convidado)', () => {
     expect(ok).toHaveAttribute('rel', expect.stringContaining('noopener'))
     expect(within(screen.getByText('Link ruim').closest('li')!).queryByRole('link')).toBeNull()
   })
+  it('a foto também leva ao produto e o cartão mostra de qual loja é', () => {
+    abrir()
+    em(() => d.emitirPresentes(lista))
+    const li = screen.getByText('Liquidificador').closest('li')!
+    const foto = li.querySelector('img')!.closest('a')!
+    expect(foto).toHaveAttribute('href', 'https://loja.com/liq')
+    expect(foto).toHaveAttribute('target', '_blank')
+    expect(foto).toHaveAttribute('rel', 'noopener noreferrer')
+    expect(within(li).getByText('Loja: loja.com')).toBeInTheDocument()
+  })
   it('mostra as reservas da própria família, sem botão de cancelar', () => {
     abrir()
     em(() => d.emitirPresentes(lista))
@@ -192,6 +207,38 @@ describe('PresentesAdmin', () => {
     render(<PresentesAdmin />)
     em(() => d.emitirPresentes(todos))
     expect(screen.getByText('Escondido')).toBeInTheDocument()
+  })
+  it('cartão da gestão mostra foto, valor e o link do anúncio', () => {
+    render(<PresentesAdmin />)
+    em(() => d.emitirPresentes(todos))
+    const li = screen.getByText('Liquidificador').closest('li')!
+    expect(li.querySelector('img')).toHaveAttribute('src', 'https://http2.mlstatic.com/liq.webp')
+    expect(li).toHaveTextContent(/R\$\s*199,90/)
+    const anuncio = within(li).getByRole('link', { name: /anúncio de Liquidificador/ })
+    expect(anuncio).toHaveAttribute('href', 'https://loja.com/liq')
+    expect(anuncio).toHaveAttribute('rel', 'noopener noreferrer')
+    expect(anuncio).toHaveTextContent('loja.com')
+    expect(screen.getByText('Cota lua de mel').closest('li')).toHaveTextContent(/Cota de R\$\s*100,00/)
+    expect(within(screen.getByText('Link ruim').closest('li')!).queryByRole('link')).toBeNull()
+  })
+  it('Pix: carrega, avisa chave pública e salva', async () => {
+    d.lerPix.mockResolvedValue({ pixChave: 'chave-antiga', pixNome: 'Alisson' })
+    render(<PresentesAdmin />)
+    const chave = screen.getByLabelText('Chave Pix')
+    await waitFor(() => expect(chave).toHaveValue('chave-antiga'))
+    fireEvent.change(chave, { target: { value: '123.456.789-09' } })
+    expect(screen.getByRole('note')).toHaveTextContent(/visível para qualquer pessoa/)
+    fireEvent.change(chave, { target: { value: 'nova-chave-aleatoria' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar Pix' }))
+    await waitFor(() => expect(d.salvarPix).toHaveBeenCalledWith({ pixChave: 'nova-chave-aleatoria', pixNome: 'Alisson' }))
+    expect(await screen.findByText('Pix salvo.')).toHaveAttribute('role', 'status')
+  })
+  it('Pix: chave sem nome de quem recebe não pode ser salva', async () => {
+    render(<PresentesAdmin />)
+    await waitFor(() => expect(d.lerPix).toHaveBeenCalled())
+    fireEvent.change(screen.getByLabelText('Chave Pix'), { target: { value: 'chave-aleatoria' } })
+    expect(screen.getByRole('alert')).toHaveTextContent(/nome de quem recebe/)
+    expect(screen.getByRole('button', { name: 'Salvar Pix' })).toBeDisabled()
   })
   it('"Ver como o convidado" mostra só os ativos, com Pix e loja, sem reservar de verdade', () => {
     render(<PresentesAdmin />)

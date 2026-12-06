@@ -1,11 +1,11 @@
 import { useState, type ReactNode } from 'react'
 import type { PresenteComVagas } from '../../data/presentes'
-import { imagemSegura, linkSeguro, rotuloLoja, vagasLivres } from '../../domain/presentes'
+import { imagemSegura, linkSeguro, lojaDe, rotuloLoja, vagasLivres } from '../../domain/presentes'
 
-const real = (n: number) => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
+export const real = (n: number) => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
 
 /** Foto do presente. Se não houver foto válida ou ela não carregar, mostra um bloco, nunca imagem quebrada. */
-function Foto({ imagem }: { imagem?: string }) {
+export function Foto({ imagem }: { imagem?: string }) {
   const [falhou, setFalhou] = useState(false)
   const url = imagemSegura(imagem)
   if (!url || falhou) {
@@ -22,9 +22,17 @@ function Foto({ imagem }: { imagem?: string }) {
 export default function CartaoPresente({ presente: p, reservar }: { presente: PresenteComVagas; reservar: ReactNode }) {
   const livres = vagasLivres(p, p.ocupadas).length
   const link = linkSeguro(p.link)
+  const loja = lojaDe(link)
   return (
     <li className={`presentes__item${livres === 0 ? ' presentes__item--esgotado' : ''}`}>
-      <Foto imagem={p.imagem} />
+      {link ? (
+        // mesmo destino do botão da loja: escondido dos leitores de tela para não repetir o link
+        <a href={link} target="_blank" rel="noopener noreferrer" className="presentes__foto-link" tabIndex={-1} aria-hidden="true">
+          <Foto imagem={p.imagem} />
+        </a>
+      ) : (
+        <Foto imagem={p.imagem} />
+      )}
       <div className="presentes__item-cabecalho">
         <h2>{p.titulo}</h2>
         {p.tipo === 'cota' && p.valorCota ? (
@@ -43,6 +51,7 @@ export default function CartaoPresente({ presente: p, reservar }: { presente: Pr
             Valor de referência{p.valorAtualizadoEm ? `, consultado em ${p.valorAtualizadoEm.toLocaleDateString('pt-BR')}` : ''}. Confira o preço atual na loja.
           </p>
         )}
+        {loja && <p className="presentes__loja-nome">Loja: {loja}</p>}
         <p className="convidados__resumo">
           {livres === 0 ? 'Esgotado' : p.tipo === 'cota' ? `restam ${livres} de ${p.quantidade}` : 'disponível'}
         </p>

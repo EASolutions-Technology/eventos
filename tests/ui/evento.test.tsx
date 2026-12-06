@@ -29,12 +29,12 @@ describe('Evento', () => {
     expect(await screen.findByText(/Não foi possível carregar/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Salvar' })).toBeDisabled()
   })
-  it('avisa quando a chave Pix parece CPF ou telefone', async () => {
-    ler.mockResolvedValue({ mensagem: '', pixChave: '', pixNome: '', dataLimite: null, fotoDataUrl: null })
+  it('a chave Pix não fica mais aqui: aponta para Presentes', async () => {
+    ler.mockResolvedValue({ mensagem: '', dataLimite: null, fotoDataUrl: null })
     render(<Evento />)
     await waitFor(() => expect(screen.getByRole('button', { name: 'Salvar' })).toBeEnabled())
-    fireEvent.change(screen.getByLabelText('Chave Pix'), { target: { value: '123.456.789-09' } })
-    expect(screen.getByText(/visível para qualquer pessoa/)).toBeInTheDocument()
+    expect(screen.queryByLabelText('Chave Pix')).toBeNull()
+    expect(screen.getByRole('link', { name: 'Presentes' })).toHaveAttribute('href', '#/painel/presentes')
   })
   it('edita os locais (igreja, festa) e o horário do civil, e grava junto com o resto', async () => {
     ler.mockResolvedValue({ mensagem: 'Oi', pixChave: '', pixNome: '', dataLimite: null, fotoDataUrl: null, igrejaNome: 'Igreja Antiga' })

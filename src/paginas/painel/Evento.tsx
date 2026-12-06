@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { lerEvento, salvarEvento } from '../../data/config'
-import { chavePixPublica, validarEvento } from '../../domain/evento'
+import { validarEvento } from '../../domain/evento'
 import { reduzirFoto } from '../../domain/foto'
 import Acesso from './Acesso'
 
@@ -32,8 +32,6 @@ const deInput = (v: string) => (v ? new Date(`${v}:00-03:00`) : null)
 function Formulario() {
   const [mensagem, setMensagem] = useState('')
   const [fotoDataUrl, setFoto] = useState<string | null>(null)
-  const [pixChave, setPixChave] = useState('')
-  const [pixNome, setPixNome] = useState('')
   const [limite, setLimite] = useState('')
   const [igrejaData, setIgrejaData] = useState('2028-10-28T11:00:00-03:00')
   const [igrejaNome, setIgrejaNome] = useState('')
@@ -48,8 +46,6 @@ function Formulario() {
     lerEvento().then((e) => {
       setMensagem(e.mensagem ?? '')
       setFoto(e.fotoDataUrl ?? null)
-      setPixChave(e.pixChave ?? '')
-      setPixNome(e.pixNome ?? '')
       setLimite(paraInput(e.dataLimite ?? null))
       if (e.igrejaData) setIgrejaData(e.igrejaData)
       setIgrejaNome(e.igrejaNome ?? ''); setIgrejaEndereco(e.igrejaEndereco ?? '')
@@ -58,7 +54,7 @@ function Formulario() {
     }).catch(() => setMsg('Não foi possível carregar os dados do evento.'))
   }, [])
 
-  const dados = { mensagem, pixChave, pixNome, dataLimite: deInput(limite), igrejaData }
+  const dados = { mensagem, dataLimite: deInput(limite), igrejaData }
   const { erros, avisos } = validarEvento(dados)
   if (dados.dataLimite && Number.isNaN(dados.dataLimite.getTime())) erros.push('Data limite inválida.')
   if (horaCivil.trim() && !/^([01]\d|2[0-3]):[0-5]\d$/.test(horaCivil.trim())) erros.push('Horário do civil inválido. Use HH:MM, por exemplo 09:30.')
@@ -76,7 +72,7 @@ function Formulario() {
   async function salvar() {
     if (!carregado || erros.length) return
     try {
-      await salvarEvento({ mensagem, fotoDataUrl, pixChave, pixNome, dataLimite: dados.dataLimite, igrejaNome, igrejaEndereco, festaLocal, festaEndereco, horaCivil })
+      await salvarEvento({ mensagem, fotoDataUrl, dataLimite: dados.dataLimite, igrejaNome, igrejaEndereco, festaLocal, festaEndereco, horaCivil })
       setMsg('Salvo.')
     } catch {
       setMsg('Não foi possível salvar. Tente de novo.')
@@ -91,7 +87,7 @@ function Formulario() {
           <h1>Dados do evento</h1>
         </div>
       </div>
-      <p className="painel__descricao">Aqui ficam a mensagem, a foto, os locais, o Pix e o prazo. As datas do casamento e o roteiro só mudam pela aba Portal da planilha; se ela tiver o nome ou endereço dos locais, a planilha manda neles a cada importação.</p>
+      <p className="painel__descricao">Aqui ficam a mensagem, a foto, os locais e o prazo. A chave Pix fica em <a href="#/painel/presentes">Presentes</a>. As datas do casamento e o roteiro só mudam pela aba Portal da planilha; se ela tiver o nome ou endereço dos locais, a planilha manda neles a cada importação.</p>
 
       <div className="evento__secoes">
         <section className="painel__form-cartao">
@@ -139,20 +135,7 @@ function Formulario() {
         </section>
 
         <section className="painel__form-cartao">
-          <h2>Pix e prazo de confirmação</h2>
-          <div className="painel__grade-2">
-            <div className="campo">
-              <label htmlFor="ev-pix">Chave Pix</label>
-              <input id="ev-pix" value={pixChave} onChange={(e) => setPixChave(e.target.value)} />
-            </div>
-            <div className="campo">
-              <label htmlFor="ev-pix-nome">Nome de quem recebe o Pix</label>
-              <input id="ev-pix-nome" value={pixNome} onChange={(e) => setPixNome(e.target.value)} />
-            </div>
-          </div>
-          {chavePixPublica(pixChave) && (
-            <p role="note" className="evento__aviso">Esta chave ficará visível para qualquer pessoa. Prefira uma chave aleatória.</p>
-          )}
+          <h2>Prazo de confirmação</h2>
           <div className="campo">
             <label htmlFor="ev-limite">Data limite para responder</label>
             <input id="ev-limite" type="datetime-local" value={limite} onChange={(e) => setLimite(e.target.value)} />

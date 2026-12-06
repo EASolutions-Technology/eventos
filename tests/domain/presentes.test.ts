@@ -39,7 +39,16 @@ describe('validarPresente', () => {
   })
 })
 
-import { imagemSegura, lerValor, rotuloLoja } from '../../src/domain/presentes'
+import { imagemSegura, lerValor, lojaDe, rotuloLoja } from '../../src/domain/presentes'
+
+describe('lojaDe', () => {
+  it('mostra o domínio da loja sem www; link inseguro não mostra nada', () => {
+    expect(lojaDe('https://www.magazineluiza.com.br/p/123')).toBe('magazineluiza.com.br')
+    expect(lojaDe('https://produto.mercadolivre.com.br/MLB-1')).toBe('produto.mercadolivre.com.br')
+    expect(lojaDe('http://loja.com/x')).toBeUndefined()
+    expect(lojaDe(undefined)).toBeUndefined()
+  })
+})
 
 describe('imagemSegura', () => {
   it('só aceita https de mlstatic.com (e subdomínios)', () => {
