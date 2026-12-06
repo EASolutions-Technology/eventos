@@ -173,11 +173,54 @@ def test_cria_cabecalho_idade_sem_tocar_nas_linhas(arquivos):
     assert ws["Q5"].value is None
 
 
-def test_cabecalho_q4_existente_e_mantido_com_aviso(arquivos):
+def test_cabecalho_q4_ocupado_e_mantido_e_idade_vai_para_coluna_livre(arquivos):
     ent, sai = arquivos
     wb = load_workbook(ent)
     wb["Convidados"]["Q4"] = "Outra coisa"
     wb.save(ent)
+    preparar(str(ent), str(sai))
+    ws = load_workbook(sai)["Convidados"]
+    assert ws["Q4"].value == "Outra coisa"
+    assert ws["R4"].value == "Idade"
+
+
+def _planilha_com_idade_na_coluna_o(caminho):
+    """Layout real: o usuário criou 'Idade da criança (anos)' na coluna O."""
+    _planilha(caminho)
+    wb = load_workbook(caminho)
+    ws = wb["Convidados"]
+    ws["O4"] = "Idade da criança (anos)"
+    ws["O7"] = 6  # idade já digitada
+    wb.save(caminho)
+
+
+def test_nao_grava_codigos_na_coluna_de_idade_existente(tmp_path):
+    ent, sai = tmp_path / "e.xlsx", tmp_path / "s.xlsx"
+    _planilha_com_idade_na_coluna_o(ent)
     r = preparar(str(ent), str(sai))
-    assert load_workbook(sai)["Convidados"]["Q4"].value == "Outra coisa"
-    assert r.get("aviso_q4")
+    ws = load_workbook(sai)["Convidados"]
+    assert ws["O4"].value == "Idade da criança (anos)"
+    assert ws["O7"].value == 6
+    assert [ws.cell(rr, 15).value for rr in (5, 6, 8, 9)] == [None, None, None, None]
+    assert ws["P4"].value == "Código" and ws["Q4"].value == "Código da família"
+    assert ws["P5"].value == "C0001" and ws["Q5"].value == "F001"
+    assert r["codigos_criados"] == 5
+
+
+def test_nao_cria_outra_coluna_idade_se_ja_existe(tmp_path):
+    ent, sai = tmp_path / "e.xlsx", tmp_path / "s.xlsx"
+    _planilha_com_idade_na_coluna_o(ent)
+    preparar(str(ent), str(sai))
+    cab = [c.value for c in load_workbook(sai)["Convidados"][4]]
+    assert sum(1 for v in cab if isinstance(v, str) and v.lower().startswith("idade")) == 1
+
+
+def test_segunda_execucao_com_layout_deslocado_nao_muda_nada(tmp_path):
+    ent, sai, sai2 = tmp_path / "e.xlsx", tmp_path / "s.xlsx", tmp_path / "s2.xlsx"
+    _planilha_com_idade_na_coluna_o(ent)
+    preparar(str(ent), str(sai))
+    r = preparar(str(sai), str(sai2))
+    assert r == {"codigos_criados": 0, "familias_criadas": 0}
+    a = [(c.coordinate, c.value) for l in load_workbook(sai)["Convidados"].iter_rows() for c in l]
+    b = [(c.coordinate, c.value) for l in load_workbook(sai2)["Convidados"].iter_rows() for c in l]
+    assert a == b

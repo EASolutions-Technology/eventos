@@ -36,7 +36,7 @@
 |---|---|---|---|
 | `config/publico` | `dataCivil, horaCivil?, igrejaData, igrejaNome?, igrejaEndereco?, festaHora, festaLocal?, festaEndereco?, roteiro: {hora, texto}[], mensagem, fotoDataUrl?, pixChave?, pixNome?, dataLimite?: Timestamp` | todos | noivos |
 | `familias/{token}` | `codigo, nome, ingressoId, ativa: boolean` | quem sabe o token (`get`); noivos e portaria (`list`) | noivos |
-| `familias/{token}/pessoas/{codigo}` | `nome, nomeNaPlanilha?, nomeAnterior?, tipo: 'adulto'\|'crianca', idade?: 0–17 (só criança; 0 = menos de 1 ano), idadeNaPlanilha?, origem: 'planilha'\|'portal', movidaPara?, presenca: 'aguardando'\|'confirmado'\|'nao', situacao: 'aprovada'\|'pendente'\|'recusada', removida: boolean` | quem sabe o token; noivos; portaria | noivos; convidado (limitado) |
+| `familias/{token}/pessoas/{codigo}` | `nome, nomeNaPlanilha, nomeAnterior?, tipo: 'adulto'\|'crianca', presenca: 'aguardando'\|'confirmado'\|'nao', situacao: 'aprovada'\|'pendente'\|'recusada', removida: boolean` | quem sabe o token; noivos; portaria | noivos; convidado (limitado) |
 | `privado/{codigoFamilia}` | `token, telefone?, convidadoDe?, mesa?` | noivos | noivos |
 | `ingressos/{ingressoId}` | `token, nomeFamilia, mesa?, entraram: number, primeiraEntrada?: Timestamp` | noivos, portaria | noivos; portaria (só `entraram`, `primeiraEntrada`) |
 | `presentes/{id}` | `titulo, tipo: 'item'\|'cota', quantidade, valorCota?, link?, ativo` | todos | noivos |
@@ -69,7 +69,7 @@ docs/publicacao.md
 **Files:** Create: `ferramentas/preparar_planilha.py`; Test: `tests/ferramentas/test_preparar_planilha.py`
 
 **Interfaces:**
-- Produces: aba `Convidados`, linhas 5–404, colunas novas `O` = "Código" (`C0001`…) e `P` = "Código da família" (`F001`…). Aba `Portal` com chave na coluna A e valor na B: `dataCivil, horaCivil, igrejaData, igrejaHora, igrejaNome, igrejaEndereco, festaHora, festaLocal, festaEndereco`. Aba `Roteiro do dia` ganha a coluna `E` = "Mostrar no site" (`Sim`/`Não`, padrão `Não`).
+- Produces: aba `Convidados`, linhas 5–404, coluna `O` = "Idade da criança (anos)" (já existe, opcional, não é alterada) e colunas novas `P` = "Código" (`C0001`…) e `Q` = "Código da família" (`F001`…). Aba `Portal` com chave na coluna A e valor na B: `dataCivil, horaCivil, igrejaData, igrejaHora, igrejaNome, igrejaEndereco, festaHora, festaLocal, festaEndereco`. Aba `Roteiro do dia` ganha a coluna `E` = "Mostrar no site" (`Sim`/`Não`, padrão `Não`).
 - `preparar(caminho_entrada: str, caminho_saida: str) -> dict[str, int]` retorna `{"codigos_criados": n, "familias_criadas": m}`.
 
 - [ ] **Step 1:** Testes: `test_cria_codigos_unicos`; `test_segunda_execucao_nao_muda_codigos` (retorno `{"codigos_criados": 0, "familias_criadas": 0}`); `test_mesma_familia_mesmo_codigo`; `test_sem_familia_recebe_codigo_proprio`; `test_formulas_preservadas` (mesma contagem de fórmulas antes e depois).
@@ -109,7 +109,7 @@ docs/publicacao.md
 **Files:** Create: `src/planilha/ler.ts`, `src/domain/importacao.ts`, `src/data/importar.ts`, `src/paginas/painel/Importar.tsx`; Test: `tests/domain/importacao.test.ts`, `tests/fixtures/convidados.xlsx` (inventado)
 
 **Interfaces:**
-- Consumes: colunas da Tarefa 1; tipos da Tarefa 2; `novoToken`.
+- Consumes: colunas da Tarefa 1 (`P` e `Q`); tipos da Tarefa 2; `novoToken`.
 - Produces: `lerPlanilha(arquivo: ArrayBuffer): Promise<{linhas: LinhaPlanilha[]; evento: Partial<ConfigPublica>}>` com `LinhaPlanilha = {linha, codigo, codigoFamilia, nome, familia?, convidadoDe?, telefone?, mesa?, adultos, criancas}`; `planejarImportacao(linhas: LinhaPlanilha[], atual: EstadoAtual): {erros: string[]; avisos: string[]; novas; alteradas; removidas}`; `aplicarImportacao(plano): Promise<void>`.
 
 - [ ] **Step 1:** Testes: código repetido → `erros` cita as duas linhas; linha com nome e sem código → erro; `adultos + criancas !== 1` → erro "cada linha deve ter uma pessoa"; reimportar o mesmo arquivo → listas vazias; presença confirmada permanece após mudar nome e família na planilha; pessoa ausente → `removidas`, sem apagar; pessoa removida que volta é reativada; nome corrigido no portal é mantido e gera aviso; do `Roteiro do dia` entram somente as linhas (a partir da 5; `A` = hora, `B` = texto) com `E` = `Sim`; pessoa adicionada pelo portal nunca vira removida; família mantém `token` e `ingressoId`.

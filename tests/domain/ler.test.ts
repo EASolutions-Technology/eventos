@@ -68,3 +68,24 @@ describe('conversões', () => {
     expect(converterHora('25:00')).toBeUndefined()
   })
 })
+
+describe('colunas achadas pelo título (layout do usuário)', () => {
+  async function planilhaDoUsuario() {
+    const ExcelJS = (await import('exceljs')).default
+    const wb = new ExcelJS.Workbook()
+    const c = wb.addWorksheet('Convidados')
+    c.getRow(4).values = ['Nome', 'Convidado de', 'Família / grupo', 'Adultos', 'Crianças', 'Total', 'Telefone', 'x', 'x', 'x', 'x', 'Mesa', 'Obs', 'Tipo', 'Idade da criança (anos)', 'Código', 'Código da família']
+    c.getRow(5).values = ['Ana Teste', 'Alisson', 'Família Silva', 1, 0, 1, null, null, null, null, null, null, null, null, null, 'C0001', 'F001']
+    c.getRow(6).values = ['Davi Teste', 'Thais', 'Família Silva', 0, 1, 1, null, null, null, null, null, null, null, null, 7, 'C0002', 'F001']
+    wb.addWorksheet('Portal').addRows([['dataCivil', '21/10/2028'], ['igrejaData', '28/10/2028'], ['igrejaHora', '11:00'], ['festaHora', '12:00']])
+    const buf = await wb.xlsx.writeBuffer()
+    return (buf as ArrayBuffer).slice(0)
+  }
+  it('lê código e família das colunas P e Q e a idade da coluna O', async () => {
+    const { linhas, avisos } = await lerPlanilha(await planilhaDoUsuario())
+    expect(linhas[0]).toMatchObject({ codigo: 'C0001', codigoFamilia: 'F001' })
+    expect(linhas[1]).toMatchObject({ codigo: 'C0002', codigoFamilia: 'F001', criancas: 1, idade: 7 })
+    expect(linhas[0].idade).toBeUndefined()
+    expect(avisos).toEqual([])
+  })
+})

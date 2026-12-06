@@ -122,18 +122,29 @@ export async function lerPlanilha(arquivo: ArrayBuffer): Promise<PlanilhaLida> {
   if (!ws) throw new Error('A planilha não tem a aba "Convidados".')
   const avisos: string[] = []
   const linhas: LinhaPlanilha[] = []
-  const temColunaIdade = texto(ws.getRow(4).getCell(17).value).normalize('NFD').replace(/\p{M}/gu, '').toLowerCase() === 'idade'
+  // Colunas pelo título (linha 4); sem título, valem as posições padrão O, P e Q.
+  const titulos = new Map<number, string>()
+  for (let c = 1; c <= 40; c++) {
+    const t = texto(ws.getRow(4).getCell(c).value).normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+    if (t) titulos.set(c, t)
+  }
+  const achar = (aceita: (t: string) => boolean) => [...titulos].find(([, t]) => aceita(t))?.[0]
+  const COL_CODIGO = achar((t) => t === 'codigo') ?? 15
+  const COL_COD_FAM = achar((t) => t === 'codigo da familia') ?? 16
+  const colIdade = achar((t) => t.startsWith('idade'))
+  const COL_IDADE = colIdade ?? 17
+  const temColunaIdade = colIdade !== undefined
   let idadeSemCabecalho = false
   for (let r = PRIMEIRA; r <= ULTIMA; r++) {
     const row = ws.getRow(r)
     const nome = texto(row.getCell(1).value)
-    const codigo = texto(row.getCell(15).value)
+    const codigo = texto(row.getCell(COL_CODIGO).value)
     if (!nome && !codigo) continue
     const mesa = mesaDe(row.getCell(12).value)
     const l: LinhaPlanilha = {
       linha: r,
       codigo,
-      codigoFamilia: texto(row.getCell(16).value),
+      codigoFamilia: texto(row.getCell(COL_COD_FAM).value),
       nome,
       adultos: numero(row.getCell(4).value),
       criancas: numero(row.getCell(5).value),
@@ -145,7 +156,7 @@ export async function lerPlanilha(arquivo: ArrayBuffer): Promise<PlanilhaLida> {
       mesa: mesa.mesa,
       mesaProblema: mesa.problema,
     }
-    const bruto = row.getCell(17).value
+    const bruto = row.getCell(COL_IDADE).value
     if (!temColunaIdade) {
       if (texto(bruto)) idadeSemCabecalho = true
     } else {
@@ -195,6 +206,6 @@ export async function lerPlanilha(arquivo: ArrayBuffer): Promise<PlanilhaLida> {
     evento.roteiro = itens
   }
 
-  if (idadeSemCabecalho) avisos.push('Coluna Q tem valores, mas o cabeçalho Q4 não é "Idade": as idades não foram lidas.')
+  if (idadeSemCabecalho) avisos.push('Há valores na coluna Q, mas ela não tem o título "Idade": as idades não foram lidas.')
   return { linhas, evento, avisos }
 }
