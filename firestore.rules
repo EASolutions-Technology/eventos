@@ -1,0 +1,128 @@
+rules_version = '2';
+
+// Tudo é negado, a menos que uma regra abaixo permita.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------- funções ----------
+    function logadoGoogle() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.firebase.sign_in_provider == 'google.com';
+    }
+    function papelDe(papel) {
+      return logadoGoogle()
+        && exists(/databases/$(database)/documents/autorizados/$(request.auth.token.email.lower()))
+        && get(/databases/$(database)/documents/autorizados/$(request.auth.token.email.lower())).data.papel == papel;
+    }
+    function ehNoivo() { return papelDe('noivo'); }
+    function ehPortaria() { return papelDe('portaria'); }
+    function equipe() { return ehNoivo() || ehPortaria(); }
+
+    function familiaAtiva(token) {
+      return get(/databases/$(database)/documents/familias/$(token)).data.ativa == true;
+    }
+    // Sem dataLimite (ou nula) não há prazo. Vale só para respostas sobre pessoas.
+    function dentroDoPrazo() {
+      let limite = get(/databases/$(database)/documents/config/publico).data.get('dataLimite', null);
+      return limite == null || request.time < limite;
+    }
+    function nomeOk(n) {
+      return n is string && n.size() <= 80 && n.trim().size() > 0;
+    }
+
+    // ---------- pessoas: o que o convidado pode fazer ----------
+    function pedidoValido(codigo) {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['nome', 'tipo', 'presenca', 'situacao', 'removida', 'origem'])
+        && d.keys().hasAll(['nome', 'tipo', 'presenca', 'situacao', 'removida', 'origem'])
+        && codigo.matches('^P[0-9A-Za-z]{20}$')
+        && nomeOk(d.nome)
+        && d.tipo in ['adulto', 'crianca']
+        && d.presenca in ['confirmado', 'nao', 'aguardando']
+        && d.situacao == 'pendente'
+        && d.removida == false
+        && d.origem == 'portal';
+    }
+    function alteracaoValida() {
+      let d = request.resource.data;
+      let mudou = request.resource.data.diff(resource.data).affectedKeys();
+      return resource.data.removida == false
+        && resource.data.situacao != 'recusada'
+        && mudou.hasOnly(['presenca', 'nome', 'nomeAnterior'])
+        && (!mudou.hasAny(['presenca']) || d.presenca in ['confirmado', 'nao'])
+        && (!mudou.hasAny(['nomeAnterior']) || mudou.hasAny(['nome']))
+        && (!mudou.hasAny(['nome'])
+            || (nomeOk(d.nome) && d.get('nomeAnterior', null) == resource.data.nome));
+    }
+
+    // ---------- coleções ----------
+    match /config/publico {
+      allow get, list: if true;
+      allow create, update: if ehNoivo()
+        && (!('dataLimite' in request.resource.data) || request.resource.data.dataLimite == null
+            || request.resource.data.dataLimite is timestamp);
+      allow delete: if false;
+    }
+
+    match /familias/{token} {
+      allow get: if resource.data.ativa == true || equipe();
+      allow list: if equipe();
+      allow create, update: if ehNoivo() && request.resource.data.ativa is bool;
+      allow delete: if false;
+
+      match /pessoas/{codigo} {
+        allow get, list: if familiaAtiva(token) || equipe();
+        allow create: if ehNoivo()
+          || (familiaAtiva(token) && dentroDoPrazo() && pedidoValido(codigo));
+        allow update: if ehNoivo()
+          || (familiaAtiva(token) && dentroDoPrazo() && alteracaoValida());
+        allow delete: if false;
+      }
+
+      // Tarefa 8 libera a criação pelo convidado.
+      match /reservas/{id} {
+        allow get, list: if familiaAtiva(token) || ehNoivo();
+        allow create: if ehNoivo();
+        allow update, delete: if ehNoivo();
+      }
+    }
+
+    // Consulta por todas as famílias (painel): só a equipe, sem condição de convidado.
+    match /{path=**}/pessoas/{codigo} {
+      allow read: if equipe();
+    }
+
+    match /privado/{codigoFamilia} {
+      allow read, write: if ehNoivo();
+    }
+
+    // Tarefa 9 libera a portaria a aumentar `entraram`.
+    match /ingressos/{ingressoId} {
+      allow read: if equipe();
+      allow write: if ehNoivo();
+    }
+
+    match /presentes/{id} {
+      allow read: if true;
+      allow write: if ehNoivo();
+
+      // Tarefa 8 libera a criação pelo convidado.
+      match /vagas/{n} {
+        allow read: if true;
+        allow create, update: if ehNoivo();
+        allow delete: if ehNoivo();
+      }
+    }
+
+    match /autorizados/{email} {
+      allow get: if ehNoivo()
+        || (logadoGoogle() && request.auth.token.email.lower() == email);
+      allow list: if ehNoivo();
+      allow create, update: if ehNoivo()
+        && request.resource.data.keys().hasOnly(['papel'])
+        && request.resource.data.papel in ['noivo', 'portaria'];
+      allow delete: if ehNoivo();
+    }
+  }
+}
