@@ -1,0 +1,30 @@
+import { useState, type ReactNode } from 'react'
+import { entrarComGoogle, sair, usarSessao, type Papel } from '../../data/auth'
+
+/** Só mostra o conteúdo para quem tem o papel exigido. */
+export default function Acesso({ exigir, children }: { exigir: Papel; children: ReactNode }) {
+  const sessao = usarSessao()
+  const [erro, setErro] = useState('')
+
+  if (sessao.estado === 'carregando') return <p role="status" className="painel__aviso">Verificando acesso…</p>
+
+  if (sessao.estado === 'deslogado') {
+    return (
+      <main className="painel__aviso">
+        <h1>Área dos noivos</h1>
+        <button type="button" onClick={async () => setErro((await entrarComGoogle()) ?? '')}>Entrar com Google</button>
+        {erro && <p role="alert">{erro}</p>}
+      </main>
+    )
+  }
+  if (sessao.papel !== exigir) {
+    return (
+      <main className="painel__aviso">
+        <h1>Acesso não autorizado</h1>
+        <p>{sessao.erro ?? `A conta ${sessao.email} não tem permissão para esta área.`}</p>
+        <button type="button" onClick={() => sair()}>Sair</button>
+      </main>
+    )
+  }
+  return <>{children}</>
+}

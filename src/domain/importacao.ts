@@ -69,7 +69,7 @@ const RE_FAM = /^F\d{3}$/
 const primeiro = <T>(xs: (T | undefined)[]): T | undefined => xs.find((x) => x !== undefined && x !== '')
 const unicos = (xs: (string | undefined)[]): string[] => [...new Set(xs.filter((x): x is string => !!x))]
 /** Comparação profunda sem depender da ordem das chaves. */
-function igual(a: unknown, b: unknown): boolean {
+export function igual(a: unknown, b: unknown): boolean {
   if (a === b) return true
   if (typeof a !== 'object' || typeof b !== 'object' || !a || !b) return false
   if (Array.isArray(a) !== Array.isArray(b)) return false

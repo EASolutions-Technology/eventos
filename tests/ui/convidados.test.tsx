@@ -1,0 +1,91 @@
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { montarLista } from '../../src/domain/lista'
+
+const sessao = vi.hoisted(() => ({ atual: { estado: 'logado', email: 'noivo@teste.com', papel: 'noivo' } as any }))
+const trocar = vi.hoisted(() => vi.fn())
+
+vi.mock('../../src/data/auth', () => ({
+  usarSessao: () => sessao.atual,
+  entrarComGoogle: vi.fn(),
+  sair: vi.fn(),
+}))
+
+const TOK = (n: number) => `tok${String(n).padStart(29, '0')}`
+const fam = (n: number, nome: string) => ({ token: TOK(n), codigo: `F00${n}`, nome, ativa: true })
+const itens = montarLista(
+  [fam(1, 'Fábio'), fam(2, 'Érico'), fam(3, 'Edu')],
+  [],
+  { F001: { token: TOK(1), telefone: '(14) 99999-0000' }, F002: { token: TOK(2) } },
+)
+
+vi.mock('../../src/data/familias', () => ({
+  ouvirFamilias: (cb: (x: unknown) => void) => {
+    cb(itens)
+    return () => {}
+  },
+  trocarLink: trocar,
+}))
+
+import Convidados from '../../src/paginas/painel/Convidados'
+
+beforeEach(() => {
+  sessao.atual = { estado: 'logado', email: 'noivo@teste.com', papel: 'noivo' }
+  trocar.mockReset()
+})
+
+describe('Convidados', () => {
+  it('lista em ordem alfabética: Érico entre Edu e Fábio', () => {
+    render(<Convidados />)
+    const nomes = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)
+    expect(nomes).toEqual(['Edu', 'Érico', 'Fábio'])
+  })
+  it('busca ignora acentos', () => {
+    render(<Convidados />)
+    fireEvent.change(screen.getByLabelText('Buscar'), { target: { value: 'erico' } })
+    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['Érico'])
+  })
+  it('WhatsApp com telefone vai para o número; sem telefone abre sem destinatário', () => {
+    render(<Convidados />)
+    const botoes = screen.getAllByRole('link', { name: /WhatsApp/ })
+    const hrefs = botoes.map((b) => b.getAttribute('href'))
+    expect(hrefs.some((h) => h!.startsWith('https://wa.me/5514999990000?text='))).toBe(true)
+    expect(hrefs.some((h) => h!.startsWith('https://wa.me/?text='))).toBe(true)
+  })
+  it('o telefone não aparece escrito na tela', () => {
+    render(<Convidados />)
+    expect(document.body.textContent).not.toMatch(/99999/)
+  })
+  it('trocar link pede confirmação, chama trocarLink e mostra o novo link', async () => {
+    trocar.mockResolvedValue('N'.repeat(32))
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    render(<Convidados />)
+    const cartao = screen.getByRole('heading', { name: 'Edu' }).closest('li')!
+    fireEvent.click(within(cartao).getByRole('button', { name: 'Trocar link' }))
+    await waitFor(() => expect(trocar).toHaveBeenCalledWith(TOK(3)))
+    expect(await within(cartao).findByText(/#\/c\/N{32}/)).toBeInTheDocument()
+  })
+  it('falha ao trocar mostra mensagem', async () => {
+    trocar.mockRejectedValue(new Error('x'))
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    render(<Convidados />)
+    fireEvent.click(screen.getAllByRole('button', { name: 'Trocar link' })[0])
+    expect(await screen.findByRole('alert')).toHaveTextContent(/Não foi possível trocar/)
+  })
+  it('usuário Google não autorizado vê "Acesso não autorizado"', () => {
+    sessao.atual = { estado: 'logado', email: 'intruso@teste.com', papel: null }
+    render(<Convidados />)
+    expect(screen.getByText('Acesso não autorizado')).toBeInTheDocument()
+    expect(screen.queryByLabelText('Buscar')).toBeNull()
+  })
+  it('portaria não vê a lista de convidados', () => {
+    sessao.atual = { estado: 'logado', email: 'porta@teste.com', papel: 'portaria' }
+    render(<Convidados />)
+    expect(screen.getByText('Acesso não autorizado')).toBeInTheDocument()
+  })
+  it('sem login mostra o botão de entrar', () => {
+    sessao.atual = { estado: 'deslogado' }
+    render(<Convidados />)
+    expect(screen.getByRole('button', { name: 'Entrar com Google' })).toBeInTheDocument()
+  })
+})
