@@ -53,6 +53,35 @@ export interface Operacao {
   apagarCampos?: string[]
 }
 
+export interface PessoaPrevia {
+  codigo: string
+  nome: string
+  tipo: 'adulto' | 'crianca'
+  idade?: number
+  mudanca: 'nova' | 'alterada' | 'igual'
+}
+export interface FamiliaPrevia {
+  codigo: string
+  nome: string
+  situacao: 'nova' | 'alterada' | 'igual'
+  mesa?: string
+  convidadoDe?: string
+  /** Só diz se há telefone; o número nunca vai para a prévia. */
+  temTelefone: boolean
+  pessoas: PessoaPrevia[]
+}
+export interface ResumoPrevia {
+  pessoas: number
+  familias: number
+  adultos: number
+  criancas: number
+  criancasSemIdade: number
+  comTelefone: number
+  semTelefone: number
+  convidadoDe: Record<string, number>
+  removidas: number
+}
+
 export interface PlanoImportacao {
   erros: string[]
   avisos: string[]
@@ -64,6 +93,10 @@ export interface PlanoImportacao {
   privadoAlterado: string[]
   eventoAlterado: boolean
   operacoes: Operacao[]
+  /** Para a tela de prévia: totais, famílias com nomes e quem será marcado como removido. */
+  resumo: ResumoPrevia
+  familias: FamiliaPrevia[]
+  removidasDetalhe: { codigo: string; nome: string; familia: string }[]
 }
 
 const RE_COD = /^C\d{4}$/
@@ -91,6 +124,8 @@ function planoVazio(erros: string[], avisos: string[]): PlanoImportacao {
   return {
     erros, avisos, novas: [], alteradas: [], removidas: [], familiasNovas: [],
     familiasAlteradas: [], privadoAlterado: [], eventoAlterado: false, operacoes: [],
+    resumo: { pessoas: 0, familias: 0, adultos: 0, criancas: 0, criancasSemIdade: 0, comTelefone: 0, semTelefone: 0, convidadoDe: {}, removidas: 0 },
+    familias: [], removidasDetalhe: [],
   }
 }
 
@@ -132,6 +167,7 @@ export function planejarImportacao(
   for (const [c, ls] of porCodigo) {
     if (ls.length > 1) erros.push(`Código ${c} repetido nas linhas ${listaLinhas(ls)}.`)
   }
+  const mesasSemValor: number[] = []
   for (const l of linhas) {
     if (!RE_COD.test(l.codigo)) erros.push(`Linha ${l.linha}: código "${l.codigo}" fora do formato C0000.`)
     if (!l.codigoFamilia) erros.push(`Linha ${l.linha}: sem código de família.`)
@@ -142,9 +178,12 @@ export function planejarImportacao(
     if (l.idadeTexto !== undefined) erros.push(`Linha ${l.linha}: idade inválida (use um número de 0 a 17, "5 anos" ou "6 meses").`)
     if (l.criancas === 0 && l.idade !== undefined) avisos.push(`Linha ${l.linha}: idade informada para um adulto; foi ignorada.`)
     if (l.mesaProblema === 'erro') avisos.push(`Linha ${l.linha}: a mesa tem erro no Excel e foi tratada como vazia.`)
-    if (l.mesaProblema === 'sem_valor') avisos.push(`Linha ${l.linha}: mesa sem valor calculado. Abra e salve a planilha no Excel.`)
+    if (l.mesaProblema === 'sem_valor') mesasSemValor.push(l.linha)
   }
 
+  if (mesasSemValor.length) {
+    avisos.push(`Mesa sem valor calculado em ${mesasSemValor.length} linhas: abra a planilha no Excel e salve (Ctrl+S) antes de importar, senão as mesas entram vazias.`)
+  }
   const semIdade = linhas.filter((l) => l.criancas === 1 && l.idade === undefined && l.idadeTexto === undefined)
   if (semIdade.length) {
     avisos.push(`${semIdade.length} ${semIdade.length === 1 ? 'criança' : 'crianças'} sem idade na planilha (linhas ${semIdade.map((l) => l.linha).join(', ')}); o convidado pode informar.`)
@@ -385,5 +424,49 @@ export function planejarImportacao(
   }
 
   plano.operacoes = [...fam1, ...ing2, ...pes3, ...marc4, ...priv5, ...cfg6]
+
+  // ---------- dados para a tela de prévia (sem telefones) ----------
+  const novasSet = new Set(plano.novas)
+  const alteradasSet = new Set(plano.alteradas.map((a) => a.codigo))
+  const convidadoDe: Record<string, number> = {}
+  for (const l of linhas) {
+    const k = l.convidadoDe ?? 'Não informado'
+    convidadoDe[k] = (convidadoDe[k] ?? 0) + 1
+  }
+  plano.familias = familias.map((f) => {
+    const pessoas: PessoaPrevia[] = f.linhas.map((l) => ({
+      codigo: l.codigo,
+      nome: l.nome,
+      tipo: l.criancas === 1 ? 'crianca' : 'adulto',
+      ...(l.criancas === 1 && l.idade !== undefined ? { idade: l.idade } : {}),
+      mudanca: novasSet.has(l.codigo) ? 'nova' : alteradasSet.has(l.codigo) ? 'alterada' : 'igual',
+    }))
+    const mexeu = pessoas.some((x) => x.mudanca !== 'igual') || plano.familiasAlteradas.includes(f.codigo) || plano.privadoAlterado.includes(f.codigo)
+    return {
+      codigo: f.codigo,
+      nome: f.nome,
+      situacao: !f.existente ? 'nova' : mexeu ? 'alterada' : 'igual',
+      mesa: unicos(f.linhas.map((l) => l.mesa)).join(', ') || undefined,
+      convidadoDe: primeiro(f.linhas.map((l) => l.convidadoDe)),
+      temTelefone: f.linhas.some((l) => !!l.telefone),
+      pessoas,
+    }
+  })
+  plano.resumo = {
+    pessoas: linhas.length,
+    familias: familias.length,
+    adultos: linhas.filter((l) => l.criancas === 0).length,
+    criancas: linhas.filter((l) => l.criancas === 1).length,
+    criancasSemIdade: linhas.filter((l) => l.criancas === 1 && l.idade === undefined).length,
+    comTelefone: plano.familias.filter((f) => f.temTelefone).length,
+    semTelefone: plano.familias.filter((f) => !f.temTelefone).length,
+    convidadoDe,
+    removidas: plano.removidas.length,
+  }
+  plano.removidasDetalhe = plano.removidas.map((codigo) => {
+    const copia = (copias.get(codigo) ?? [])[0]
+    const fam = atual.familias.find((x) => x.token === copia?.token)
+    return { codigo, nome: copia?.nome ?? codigo, familia: fam?.nome ?? '' }
+  })
   return plano
 }

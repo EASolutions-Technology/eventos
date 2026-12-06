@@ -77,36 +77,61 @@ function Formulario() {
 
   return (
     <main className="evento">
-      <h1>Dados do evento</h1>
-      <p>Data, locais e roteiro vêm da planilha. Aqui ficam a mensagem, a foto, o Pix e o prazo.</p>
-
-      <label htmlFor="ev-mensagem">Mensagem para os convidados</label>
-      <textarea id="ev-mensagem" rows={4} value={mensagem} onChange={(e) => setMensagem(e.target.value)} />
-
-      <label htmlFor="ev-foto">Foto do casal</label>
-      <input id="ev-foto" type="file" accept="image/*" onChange={(e) => escolherFoto(e.target.files?.[0])} />
-      {fotoDataUrl && (
+      <div className="painel__cabecalho">
         <div>
-          <img src={fotoDataUrl} alt="Prévia da foto" className="evento__foto" />
-          <button type="button" onClick={() => setFoto(null)}>Remover foto</button>
+          <p className="eyebrow">Personalização</p>
+          <h1>Dados do evento</h1>
         </div>
-      )}
+      </div>
+      <p className="painel__descricao">Data, locais e roteiro vêm da planilha. Aqui ficam a mensagem, a foto, o Pix e o prazo.</p>
 
-      <label htmlFor="ev-pix">Chave Pix</label>
-      <input id="ev-pix" value={pixChave} onChange={(e) => setPixChave(e.target.value)} />
-      {chavePixPublica(pixChave) && (
-        <p role="note" className="evento__aviso">Esta chave ficará visível para qualquer pessoa. Prefira uma chave aleatória.</p>
-      )}
-      <label htmlFor="ev-pix-nome">Nome de quem recebe o Pix</label>
-      <input id="ev-pix-nome" value={pixNome} onChange={(e) => setPixNome(e.target.value)} />
+      <div className="evento__secoes">
+        <section className="painel__form-cartao">
+          <h2>Apresentação do convite</h2>
+          <div className="campo">
+            <label htmlFor="ev-mensagem">Mensagem para os convidados</label>
+            <textarea id="ev-mensagem" rows={4} value={mensagem} onChange={(e) => setMensagem(e.target.value)} />
+          </div>
+          <div className="campo">
+            <label htmlFor="ev-foto">Foto do casal</label>
+            <input id="ev-foto" type="file" accept="image/*" onChange={(e) => escolherFoto(e.target.files?.[0])} />
+          </div>
+          {fotoDataUrl && (
+            <div className="evento__foto-previa">
+              <img src={fotoDataUrl} alt="Prévia da foto" className="evento__foto" />
+              <button type="button" className="botao--perigo" onClick={() => setFoto(null)}>Remover foto</button>
+            </div>
+          )}
+        </section>
 
-      <label htmlFor="ev-limite">Data limite para responder</label>
-      <input id="ev-limite" type="datetime-local" value={limite} onChange={(e) => setLimite(e.target.value)} />
+        <section className="painel__form-cartao">
+          <h2>Pix e prazo de confirmação</h2>
+          <div className="painel__grade-2">
+            <div className="campo">
+              <label htmlFor="ev-pix">Chave Pix</label>
+              <input id="ev-pix" value={pixChave} onChange={(e) => setPixChave(e.target.value)} />
+            </div>
+            <div className="campo">
+              <label htmlFor="ev-pix-nome">Nome de quem recebe o Pix</label>
+              <input id="ev-pix-nome" value={pixNome} onChange={(e) => setPixNome(e.target.value)} />
+            </div>
+          </div>
+          {chavePixPublica(pixChave) && (
+            <p role="note" className="evento__aviso">Esta chave ficará visível para qualquer pessoa. Prefira uma chave aleatória.</p>
+          )}
+          <div className="campo">
+            <label htmlFor="ev-limite">Data limite para responder</label>
+            <input id="ev-limite" type="datetime-local" value={limite} onChange={(e) => setLimite(e.target.value)} />
+          </div>
+        </section>
 
-      {erros.map((e) => <p key={e} role="alert">{e}</p>)}
-      {avisos.map((a) => <p key={a} role="note" className="evento__aviso">{a}</p>)}
-      <button type="button" onClick={salvar} disabled={!carregado || erros.length > 0}>Salvar</button>
-      {msg && <p role="status">{msg}</p>}
+        {erros.map((e) => <p key={e} role="alert">{e}</p>)}
+        {avisos.map((a) => <p key={a} role="note" className="evento__aviso">{a}</p>)}
+        <div className="evento__acoes">
+          <button type="button" onClick={salvar} disabled={!carregado || erros.length > 0}>Salvar</button>
+          {msg && <p role="status" className={msg === 'Salvo.' ? 'aviso aviso--sucesso' : 'convidados__resumo'}>{msg}</p>}
+        </div>
+      </div>
     </main>
   )
 }

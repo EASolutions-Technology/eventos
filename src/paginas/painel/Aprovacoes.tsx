@@ -44,24 +44,34 @@ function Painel() {
       <div className="convidados__acoes">{botoes}</div>
     </li>
   )
-  const Botao = (rotulo: string, aoClicar: () => void) => (
-    <button key={rotulo} type="button" onClick={aoClicar}>{rotulo}</button>
+  const Botao = (rotulo: string, aoClicar: () => void, classe?: string) => (
+    <button key={rotulo} type="button" className={classe} onClick={aoClicar}>{rotulo}</button>
   )
 
   return (
     <main className="convidados">
-      <h1>Aprovações ({pendentes.length})</h1>
-      <p>Quem foi pedido por um convidado só conta nos totais depois de aprovado.</p>
+      <div className="painel__cabecalho">
+        <div>
+          <p className="eyebrow">Pedidos de inclusão</p>
+          <h1>Aprovações ({pendentes.length})</h1>
+        </div>
+      </div>
+      <p className="painel__descricao">Quem foi pedido por um convidado só conta nos totais depois de aprovado.</p>
       {erro && <p role="alert">{erro}</p>}
-      {itens === null && !erro && <p role="status">Carregando…</p>}
-      {itens && pendentes.length === 0 && <p>Nenhum pedido aguardando aprovação.</p>}
+      {itens === null && !erro && <p role="status" className="estado-carregando">Carregando…</p>}
+      {itens && pendentes.length === 0 && <p className="convidados__resumo">Nenhum pedido aguardando aprovação.</p>}
       <ul className="convidados__lista">
-        {pendentes.map((p) => linha(p, [Botao('Aprovar', () => mudar(p, 'aprovada')), Botao('Recusar', () => mudar(p, 'recusada'))]))}
+        {pendentes.map((p) => linha(p, [
+          Botao('Aprovar', () => mudar(p, 'aprovada')),
+          Botao('Recusar', () => mudar(p, 'recusada'), 'botao--perigo'),
+        ]))}
       </ul>
       {recusadas.length > 0 && (
         <>
           <h2>Recusadas</h2>
-          <ul className="convidados__lista">{recusadas.map((p) => linha(p, [Botao('Aprovar', () => mudar(p, 'aprovada'))]))}</ul>
+          <ul className="convidados__lista">
+            {recusadas.map((p) => linha(p, [Botao('Aprovar', () => mudar(p, 'aprovada'), 'botao--secundario')]))}
+          </ul>
         </>
       )}
     </main>

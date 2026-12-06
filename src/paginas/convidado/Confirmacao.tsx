@@ -21,6 +21,14 @@ const lerIdade = (v: string): number | null => {
   return idadeValida(n) ? n : null
 }
 
+const formatarLimite = (d: Date): string =>
+  new Intl.DateTimeFormat('pt-BR', {
+    timeZone: 'America/Sao_Paulo',
+    day: '2-digit',
+    month: 'long',
+    year: 'numeric',
+  }).format(d)
+
 type Executar = (fn: () => Promise<unknown>) => Promise<boolean>
 
 /** Relógio que anda sozinho: o prazo pode vencer com a página aberta. */
@@ -73,7 +81,7 @@ function Linha({ token, pessoa, encerrado, executar }: { token: string; pessoa: 
   const botao = (rotulo: string, valorPresenca: 'confirmado' | 'nao') => (
     <button
       type="button"
-      className="confirmacao__resposta"
+      className={`confirmacao__resposta${valorPresenca === 'nao' ? ' confirmacao__resposta--nao' : ''}`}
       aria-pressed={pessoa.presenca === valorPresenca}
       aria-describedby={`nome-txt-${pessoa.codigo}`}
       disabled={ocupado}
@@ -84,27 +92,39 @@ function Linha({ token, pessoa, encerrado, executar }: { token: string; pessoa: 
   )
 
   return (
-    <li className="confirmacao__pessoa">
-      <div className="confirmacao__nome">
-        <strong id={`nome-txt-${pessoa.codigo}`}>{pessoa.nome}</strong>
-        {crianca && <span> (criança, {pessoa.idade !== undefined ? formatarIdade(pessoa.idade) : 'idade não informada'})</span>}
-        {pendente && <em> · aguardando aprovação</em>}
+    <li className={`confirmacao__pessoa${pessoa.presenca === 'confirmado' ? ' confirmacao__pessoa--confirmado' : pessoa.presenca === 'nao' ? ' confirmacao__pessoa--nao' : ''}`}>
+      <div className="confirmacao__cabecalho-pessoa">
+        <div className="confirmacao__nome">
+          <strong id={`nome-txt-${pessoa.codigo}`}>{pessoa.nome}</strong>
+          {crianca && <span className="confirmacao__detalhe"> (criança, {pessoa.idade !== undefined ? formatarIdade(pessoa.idade) : 'idade não informada'})</span>}
+          {pendente && <em className="confirmacao__pendente"> · aguardando aprovação</em>}
+        </div>
+        {encerrado && (
+          <p className="confirmacao__estado">
+            {pessoa.presenca === 'confirmado' ? 'Vai' : pessoa.presenca === 'nao' ? 'Não vai' : 'Sem resposta'}
+          </p>
+        )}
       </div>
+
       {!encerrado && !editando && !editandoIdade && (
-        <div className="confirmacao__botoes">
-          {botao('Vou', 'confirmado')}
-          {botao('Não vou', 'nao')}
-          <button type="button" className="confirmacao__discreto" onClick={() => { setValor(pessoa.nome); setEditando(true) }}>
-            Corrigir nome
-          </button>
-          {crianca && (
-            <button type="button" className="confirmacao__discreto" onClick={() => { setValorIdade(pessoa.idade !== undefined ? String(pessoa.idade) : ''); setEditandoIdade(true) }}>
-              {pessoa.idade !== undefined ? 'Corrigir idade' : 'Informar idade'}
+        <div className="confirmacao__controles">
+          <div className="confirmacao__botoes confirmacao__grupo-rsvp">
+            {botao('Vou', 'confirmado')}
+            {botao('Não vou', 'nao')}
+          </div>
+          <div className="confirmacao__acoes-secundarias">
+            <button type="button" className="confirmacao__discreto" onClick={() => { setValor(pessoa.nome); setEditando(true) }}>
+              Corrigir nome
             </button>
-          )}
+            {crianca && (
+              <button type="button" className="confirmacao__discreto" onClick={() => { setValorIdade(pessoa.idade !== undefined ? String(pessoa.idade) : ''); setEditandoIdade(true) }}>
+                {pessoa.idade !== undefined ? 'Corrigir idade' : 'Informar idade'}
+              </button>
+            )}
+          </div>
         </div>
       )}
-      {encerrado && <p className="confirmacao__estado">{pessoa.presenca === 'confirmado' ? 'Vai' : pessoa.presenca === 'nao' ? 'Não vai' : 'Sem resposta'}</p>}
+
       {editandoIdade && (
         <div className="confirmacao__editar">
           <label htmlFor={`idade-${pessoa.codigo}`}>Idade (anos); 0 se tiver menos de 1 ano</label>
@@ -113,7 +133,7 @@ function Linha({ token, pessoa, encerrado, executar }: { token: string; pessoa: 
             <button type="button" disabled={ocupado} onClick={salvarIdade}>Salvar idade</button>
             <button type="button" className="confirmacao__discreto" onClick={() => { setEditandoIdade(false); setErroIdade('') }}>Cancelar</button>
           </div>
-          {erroIdade && <p role="alert">{erroIdade}</p>}
+          {erroIdade && <p role="alert" className="aviso aviso--erro">{erroIdade}</p>}
         </div>
       )}
       {editando && (
@@ -124,7 +144,7 @@ function Linha({ token, pessoa, encerrado, executar }: { token: string; pessoa: 
             <button type="button" disabled={ocupado} onClick={salvarNome}>Salvar nome</button>
             <button type="button" className="confirmacao__discreto" onClick={() => { setEditando(false); setErro('') }}>Cancelar</button>
           </div>
-          {erro && <p role="alert">{erro}</p>}
+          {erro && <p role="alert" className="aviso aviso--erro">{erro}</p>}
         </div>
       )}
     </li>
@@ -160,32 +180,56 @@ function NovaPessoa({ token, executar }: { token: string; executar: Executar }) 
 
   return (
     <form className="confirmacao__nova" onSubmit={(e) => { e.preventDefault(); enviar() }}>
-      <h2>Falta alguém?</h2>
-      <p>Peça a inclusão. A pessoa só conta depois que os noivos aprovarem.</p>
-      <label htmlFor="nova-nome">Nome de quem será adicionado</label>
-      <input id="nova-nome" value={nome} maxLength={80} onChange={(e) => setNome(e.target.value)} />
+      <div className="confirmacao__nova-topo">
+        <p className="eyebrow">Inclusão de acompanhante</p>
+        <h2>Falta alguém?</h2>
+        <p>Peça a inclusão. A pessoa só conta depois que os noivos aprovarem.</p>
+      </div>
+      <div className="campo">
+        <label htmlFor="nova-nome">Nome de quem será adicionado</label>
+        <input id="nova-nome" value={nome} maxLength={80} onChange={(e) => setNome(e.target.value)} />
+      </div>
       <div className="confirmacao__tipo">
         <label><input type="radio" name="tipo" checked={tipo === 'adulto'} onChange={() => { setTipo('adulto'); setIdade('') }} /> Adulto</label>
         <label><input type="radio" name="tipo" checked={tipo === 'crianca'} onChange={() => setTipo('crianca')} /> Criança</label>
       </div>
       {tipo === 'crianca' && (
-        <>
+        <div className="campo">
           <label htmlFor="nova-idade">Idade da criança (anos); 0 se tiver menos de 1 ano</label>
           <input id="nova-idade" type="number" inputMode="numeric" min={0} max={17} step={1} value={idade} onChange={(e) => setIdade(e.target.value)} />
-        </>
+        </div>
       )}
-      <button type="submit">Pedir inclusão</button>
-      {erro && <p role="alert">{erro}</p>}
+      <div>
+        <button type="submit" className="botao--secundario">Pedir inclusão</button>
+      </div>
+      {erro && <p role="alert" className="aviso aviso--erro">{erro}</p>}
     </form>
   )
 }
 
-function Envoltorio({ config, children }: { config: ConfigPublica | null; children: ReactNode }) {
+function BarraConvidado({ token }: { token: string }) {
+  return (
+    <nav className="convidado__topo" aria-label="Navegação do convite">
+      <span className="convidado__marca">A &amp; T</span>
+      <div className="convidado__links">
+        <span className="convidado__link convidado__link--ativo" aria-current="page">Convite</span>
+        <Link className="convidado__link" to={`/c/${token}/presentes`}>Presentes</Link>
+        <Link className="convidado__link" to={`/c/${token}/ingresso`}>Ingresso</Link>
+      </div>
+    </nav>
+  )
+}
+
+function Envoltorio({ config, topo, children }: { config: ConfigPublica | null; topo?: ReactNode; children: ReactNode }) {
   return config ? (
-    <Inicio config={config}>{children}</Inicio>
+    <Inicio config={config} topo={topo}>{children}</Inicio>
   ) : (
     <main className="inicio">
-      <h1 className="inicio__nome">Alisson e Thais</h1>
+      {topo}
+      <header className="inicio__abertura">
+        <p className="eyebrow inicio__selo">Outubro de 2028 · Convite</p>
+        <h1 className="inicio__nome">Alisson e Thais</h1>
+      </header>
       {children}
     </main>
   )
@@ -225,7 +269,8 @@ export default function Confirmacao() {
 
   if (!valido || familia.estado === 'invalido' || invalidoPeloServidor) {
     return (
-      <main className="inicio">
+      <main className="inicio inicio--estado">
+        <p className="eyebrow">Convite indisponível</p>
         <p role="alert" className="confirmacao__invalido">{MSG_INVALIDO}</p>
       </main>
     )
@@ -233,12 +278,27 @@ export default function Confirmacao() {
 
   const limite = config?.dataLimite ?? null
   const encerrado = encerradoPeloServidor || (limite !== null && agora.getTime() >= limite.getTime())
+  const totalConfirmados = familia.estado === 'ok' ? familia.pessoas.filter((p) => p.presenca === 'confirmado' && p.situacao !== 'pendente').length : 0
+  const totalPessoas = familia.estado === 'ok' ? familia.pessoas.filter((p) => p.situacao !== 'pendente').length : 0
 
   return (
-    <Envoltorio config={config}>
+    <Envoltorio config={config} topo={familia.estado === 'ok' ? <BarraConvidado token={token} /> : undefined}>
       <section className="confirmacao" aria-labelledby="titulo-confirmacao">
-        <h2 id="titulo-confirmacao">{familia.estado === 'ok' ? familia.nome : 'Sua confirmação'}</h2>
-        {familia.estado === 'carregando' && <p role="status">Carregando…</p>}
+        <div className="confirmacao__topo">
+          <div>
+            <p className="eyebrow">Confirmação de presença</p>
+            <h2 id="titulo-confirmacao">{familia.estado === 'ok' ? familia.nome : 'Sua confirmação'}</h2>
+          </div>
+          {familia.estado === 'ok' && (
+            <p className="confirmacao__resumo">
+              {totalConfirmados} de {totalPessoas} {totalPessoas === 1 ? 'confirmado' : 'confirmados'}
+            </p>
+          )}
+        </div>
+        {limite && !encerrado && (
+          <p className="confirmacao__prazo">Respostas podem ser alteradas até {formatarLimite(limite)}.</p>
+        )}
+        {familia.estado === 'carregando' && <p role="status" className="estado-carregando">Carregando…</p>}
         {encerrado && <p role="status" className="confirmacao__encerrado">{MSG_ENCERRADO}</p>}
         {familia.estado === 'ok' && (
           <>
@@ -247,16 +307,14 @@ export default function Confirmacao() {
                 <Linha key={p.codigo} token={token} pessoa={p} encerrado={encerrado} executar={executar} />
               ))}
             </ul>
+            <nav className="confirmacao__atalhos" aria-label="Mais opções">
+              <Link className="botao" to={`/c/${token}/presentes`}>Lista de presentes</Link>
+              <Link className="botao botao--secundario" to={`/c/${token}/ingresso`}>Ingresso da festa</Link>
+            </nav>
             {!encerrado && <NovaPessoa token={token} executar={executar} />}
           </>
         )}
-        {erro && <p role="alert">{erro}</p>}
-        {familia.estado === 'ok' && (
-          <nav className="confirmacao__atalhos" aria-label="Mais opções">
-            <Link className="botao" to={`/c/${token}/presentes`}>Lista de presentes</Link>
-            <Link className="botao" to={`/c/${token}/ingresso`}>Ingresso da festa</Link>
-          </nav>
-        )}
+        {erro && <p role="alert" className="aviso aviso--erro">{erro}</p>}
       </section>
     </Envoltorio>
   )

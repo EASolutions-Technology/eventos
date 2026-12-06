@@ -150,22 +150,38 @@ function Tela({ noivo }: { noivo: boolean }) {
   }
 
   const semConexao = !online || !aoVivo
+  const estadoClasse = atual
+    ? atual.semIngresso || atual.avaliacao.estado === 'ninguem'
+      ? ' portaria__cartao--ninguem'
+      : atual.avaliacao.estado === 'usado'
+        ? ' portaria__cartao--usado'
+        : ''
+    : ''
 
   return (
     <main className="convidados portaria">
-      <h1>Portaria</h1>
+      <div className="painel__cabecalho">
+        <div>
+          <p className="eyebrow">Alisson &amp; Thais · Recepção</p>
+          <h1>Portaria</h1>
+        </div>
+        {noivo && <a className="botao botao--secundario" href="#/painel/presenca">Voltar ao painel</a>}
+      </div>
+
       {semConexao && <p role="status" aria-label="Conexão" className="convidados__aviso">Sem internet: use a lista impressa</p>}
 
       <div className="convidados__acoes">
-        {!cameraAberta ? <button type="button" onClick={abrirCamera}>Abrir câmera</button> : <button type="button" onClick={fecharCamera}>Fechar câmera</button>}
-        {noivo && <button type="button" onClick={() => window.print()}>Imprimir lista da portaria</button>}
+        {!cameraAberta ? <button type="button" onClick={abrirCamera}>Abrir câmera</button> : <button type="button" className="botao--secundario" onClick={fecharCamera}>Fechar câmera</button>}
+        {noivo && <button type="button" className="botao--secundario" onClick={() => window.print()}>Imprimir lista da portaria</button>}
       </div>
       <video ref={video} className="portaria__video" playsInline muted autoPlay hidden={!cameraAberta} />
 
-      <label htmlFor="busca-portaria">Buscar por nome</label>
-      <input id="busca-portaria" type="search" value={busca} onChange={(e) => setBusca(e.target.value)} />
+      <div className="campo">
+        <label htmlFor="busca-portaria">Buscar por nome</label>
+        <input id="busca-portaria" type="search" placeholder="Nome da família ou convidado" value={busca} onChange={(e) => setBusca(e.target.value)} />
+      </div>
       {resultados.length > 0 && (
-        <ul className="convidados__lista">
+        <ul className="portaria__resultados">
           {resultados.map((i) => (
             <li key={i.ingressoId}><button type="button" className="confirmacao__discreto" onClick={() => escolher(i.ingressoId)}>{i.nome}</button></li>
           ))}
@@ -173,13 +189,15 @@ function Tela({ noivo }: { noivo: boolean }) {
       )}
 
       {erro && <p role="alert">{erro}</p>}
-      {aviso && <p role={aviso === 'Código não reconhecido' ? 'alert' : 'status'}>{aviso}</p>}
-      {itens === null && !erro && <p role="status">Carregando…</p>}
+      {aviso && <p role={aviso === 'Código não reconhecido' ? 'alert' : 'status'} className={aviso === 'Código não reconhecido' ? undefined : 'aviso aviso--sucesso'}>{aviso}</p>}
+      {itens === null && !erro && <p role="status" className="estado-carregando">Carregando…</p>}
 
       {atual && (
-        <section aria-label="Ingresso" className="portaria__cartao">
-          <h2>{atual.nome}</h2>
-          {atual.mesa && <p>{atual.mesa}</p>}
+        <section aria-label="Ingresso" className={`portaria__cartao${estadoClasse}`}>
+          <div className="convidados__cartao-topo">
+            <h2>{atual.nome}</h2>
+            {atual.mesa && <p className="portaria__mesa">{atual.mesa}</p>}
+          </div>
           <p className="portaria__estado">{textoEstado(atual)}</p>
           {!atual.semIngresso && <p className="convidados__resumo">{atual.confirmados} confirmados · {atual.entraram} já entraram</p>}
           {atual.avaliacao.estado === 'liberado' && !atual.semIngresso && (

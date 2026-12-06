@@ -30,11 +30,13 @@ function Cartao({ item }: { item: ItemLista }) {
 
   return (
     <li className="convidados__cartao">
-      <h2>{item.nome}</h2>
-      <p className="convidados__resumo">
-        {item.pessoas.length} {item.pessoas.length === 1 ? 'pessoa' : 'pessoas'} · {r.confirmado} vão · {r.nao} não vão · {r.aguardando} sem resposta
-        {r.pendentes > 0 && ` · ${r.pendentes} aguardando aprovação`}
-      </p>
+      <div className="convidados__cartao-topo">
+        <h2>{item.nome}</h2>
+        <p className="convidados__resumo">
+          {item.pessoas.length} {item.pessoas.length === 1 ? 'pessoa' : 'pessoas'} · {r.confirmado} vão · {r.nao} não vão · {r.aguardando} sem resposta
+          {r.pendentes > 0 && ` · ${r.pendentes} aguardando aprovação`}
+        </p>
+      </div>
       {item.pessoas.some((p) => p.tipo === 'crianca') && (
         <p className="convidados__resumo">
           Crianças: {item.pessoas.filter((p) => p.tipo === 'crianca').map((p) => `${p.nome} (${p.idade !== undefined ? formatarIdade(p.idade) : 'idade não informada'})`).join(', ')}
@@ -48,13 +50,13 @@ function Cartao({ item }: { item: ItemLista }) {
       {item.privadoDesatualizado && <p className="convidados__aviso">Reimporte a planilha: o telefone está ligado a um link antigo.</p>}
       <p className="convidados__link">{link}</p>
       <div className="convidados__acoes">
-        <button type="button" onClick={async () => { await navigator.clipboard?.writeText(link); setCopiado(true) }}>
-          {copiado ? 'Link copiado' : 'Copiar link'}
-        </button>
         <a className="botao" href={linkWhatsApp(item.telefone, montarMensagem(item.nome, link))} target="_blank" rel="noopener noreferrer">
           Enviar por WhatsApp
         </a>
-        <button type="button" onClick={trocar} disabled={trocando}>Trocar link</button>
+        <button type="button" className="botao--secundario" onClick={async () => { await navigator.clipboard?.writeText(link); setCopiado(true) }}>
+          {copiado ? 'Link copiado' : 'Copiar link'}
+        </button>
+        <button type="button" className="botao--perigo" onClick={trocar} disabled={trocando}>Trocar link</button>
       </div>
       {erro && <p role="alert">{erro}</p>}
     </li>
@@ -71,12 +73,20 @@ function Lista() {
 
   return (
     <main className="convidados">
-      <h1>Convidados</h1>
-      <label htmlFor="busca-convidados">Buscar</label>
-      <input id="busca-convidados" type="search" value={busca} onChange={(e) => setBusca(e.target.value)} />
+      <div className="painel__cabecalho">
+        <div>
+          <p className="eyebrow">Envio de convites</p>
+          <h1>Convidados</h1>
+        </div>
+        {itens && <p className="convidados__resumo">{visiveis.length} de {itens.length} grupos</p>}
+      </div>
+      <div className="painel__busca">
+        <label htmlFor="busca-convidados">Buscar</label>
+        <input id="busca-convidados" type="search" placeholder="Nome da família ou convidado" value={busca} onChange={(e) => setBusca(e.target.value)} />
+      </div>
       {erro && <p role="alert">{erro}</p>}
-      {itens === null && !erro && <p role="status">Carregando…</p>}
-      {itens && visiveis.length === 0 && <p>Nenhum convidado encontrado.</p>}
+      {itens === null && !erro && <p role="status" className="estado-carregando">Carregando…</p>}
+      {itens && visiveis.length === 0 && <p className="convidados__resumo">Nenhum convidado encontrado.</p>}
       <ul className="convidados__lista">
         {visiveis.map((i) => <Cartao key={i.token} item={i} />)}
       </ul>

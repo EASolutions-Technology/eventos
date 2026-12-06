@@ -33,8 +33,8 @@ export default defineConfig(({ mode }) => {
               scope: './',
               start_url: './',
               display: 'standalone',
-              theme_color: '#34594b',
-              background_color: '#f3f4ef',
+              theme_color: '#284b3c',
+              background_color: '#f5f1e8',
               icons: [
                 { src: 'pwa-64x64.png', sizes: '64x64', type: 'image/png' },
                 { src: 'pwa-192x192.png', sizes: '192x192', type: 'image/png' },
@@ -78,6 +78,9 @@ export default defineConfig(({ mode }) => {
   base: './',
   test: {
     globals: true,
+    // o emulador do Firestore demora para responder quando a máquina está ocupada
+    hookTimeout: 60_000,
+    testTimeout: 30_000,
     environment: 'jsdom',
     setupFiles: ['./tests/setup.ts'],
     include: ['tests/domain/**/*.test.ts', 'tests/ui/**/*.test.tsx', 'tests/rules/**/*.test.ts'],

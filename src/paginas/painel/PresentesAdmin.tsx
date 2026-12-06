@@ -59,33 +59,52 @@ function Painel() {
 
   return (
     <main className="convidados">
-      <h1>Presentes</h1>
-      <form className="confirmacao__nova" onSubmit={(e) => { e.preventDefault(); enviar() }}>
+      <div className="painel__cabecalho">
+        <div>
+          <p className="eyebrow">Catálogo e baixas</p>
+          <h1>Presentes</h1>
+        </div>
+        {presentes && <p className="convidados__resumo">{presentes.length} {presentes.length === 1 ? 'presente' : 'presentes'}</p>}
+      </div>
+
+      <form className="painel__form-cartao" onSubmit={(e) => { e.preventDefault(); enviar() }}>
         <h2>{editando ? 'Editar presente' : 'Novo presente'}</h2>
-        <label htmlFor="pr-titulo">Nome do presente</label>
-        <input id="pr-titulo" value={titulo} maxLength={120} onChange={(e) => setTitulo(e.target.value)} />
-        <label htmlFor="pr-tipo">Tipo</label>
-        <select id="pr-tipo" value={tipo} onChange={(e) => setTipo(e.target.value as 'item' | 'cota')}>
-          <option value="item">Item (uma reserva)</option>
-          <option value="cota">Cota (várias reservas)</option>
-        </select>
+        <div className="campo">
+          <label htmlFor="pr-titulo">Nome do presente</label>
+          <input id="pr-titulo" value={titulo} maxLength={120} onChange={(e) => setTitulo(e.target.value)} />
+        </div>
+        <div className="painel__grade-2">
+          <div className="campo">
+            <label htmlFor="pr-tipo">Tipo</label>
+            <select id="pr-tipo" value={tipo} onChange={(e) => setTipo(e.target.value as 'item' | 'cota')}>
+              <option value="item">Item (uma reserva)</option>
+              <option value="cota">Cota (várias reservas)</option>
+            </select>
+          </div>
+          <div className="campo">
+            <label htmlFor="pr-link">Link da loja (https://)</label>
+            <input id="pr-link" value={link} onChange={(e) => setLink(e.target.value)} />
+          </div>
+        </div>
         {tipo === 'cota' && (
-          <>
-            <label htmlFor="pr-qtd">Quantidade de cotas</label>
-            <input id="pr-qtd" type="number" min={1} max={100} value={quantidade} onChange={(e) => setQuantidade(e.target.value)} />
-            <label htmlFor="pr-valor">Valor da cota (R$)</label>
-            <input id="pr-valor" inputMode="decimal" value={valor} onChange={(e) => setValor(e.target.value)} />
-          </>
+          <div className="painel__grade-2">
+            <div className="campo">
+              <label htmlFor="pr-qtd">Quantidade de cotas</label>
+              <input id="pr-qtd" type="number" min={1} max={100} value={quantidade} onChange={(e) => setQuantidade(e.target.value)} />
+            </div>
+            <div className="campo">
+              <label htmlFor="pr-valor">Valor da cota (R$)</label>
+              <input id="pr-valor" inputMode="decimal" value={valor} onChange={(e) => setValor(e.target.value)} />
+            </div>
+          </div>
         )}
-        <label htmlFor="pr-link">Link da loja (https://)</label>
-        <input id="pr-link" value={link} onChange={(e) => setLink(e.target.value)} />
         <div className="convidados__acoes">
           <button type="submit">{editando ? 'Salvar alterações' : 'Adicionar presente'}</button>
           {editando && <button type="button" className="confirmacao__discreto" onClick={limpar}>Cancelar</button>}
         </div>
       </form>
       {erro && <p role="alert">{erro}</p>}
-      {presentes === null && !erro && <p role="status">Carregando…</p>}
+      {presentes === null && !erro && <p role="status" className="estado-carregando">Carregando…</p>}
 
       <ul className="convidados__lista">
         {(presentes ?? []).map((p) => {
@@ -94,20 +113,22 @@ function Painel() {
           const orfas = p.ocupadas.filter((n) => !comReserva.has(n))
           return (
             <li key={p.id} className="convidados__cartao">
-              <h2>{p.titulo}</h2>
-              <p className="convidados__resumo">
-                {p.tipo === 'cota' ? `Cota · ${p.quantidade} no total` : 'Item'} · {vagasLivres(p, p.ocupadas).length} livres
-                {!p.ativo && ' · escondido dos convidados'}
-                {p.link && !linkSeguro(p.link) && ' · link inválido'}
-              </p>
+              <div className="convidados__cartao-topo">
+                <h2>{p.titulo}</h2>
+                <p className="convidados__resumo">
+                  {p.tipo === 'cota' ? `Cota · ${p.quantidade} no total` : 'Item'} · {vagasLivres(p, p.ocupadas).length} livres
+                  {!p.ativo && ' · escondido dos convidados'}
+                  {p.link && !linkSeguro(p.link) && ' · link inválido'}
+                </p>
+              </div>
               <div className="convidados__acoes">
-                <button type="button" onClick={() => editar(p)}>Editar</button>
-                <button type="button" onClick={() => agir(() => definirAtivo(p.id, !p.ativo))}>{p.ativo ? 'Desativar' : 'Ativar'}</button>
+                <button type="button" className="botao--secundario" onClick={() => editar(p)}>Editar</button>
+                <button type="button" className="confirmacao__discreto" onClick={() => agir(() => definirAtivo(p.id, !p.ativo))}>{p.ativo ? 'Desativar' : 'Ativar'}</button>
               </div>
               {orfas.map((n) => (
                 <p key={n} className="convidados__aviso">
                   Vaga {n + 1} ocupada sem reserva visível.{' '}
-                  <button type="button" className="confirmacao__discreto" onClick={() => { if (window.confirm('Liberar esta vaga?')) agir(() => liberarVaga(p.id, n)) }}>Liberar vaga</button>
+                  <button type="button" className="botao--perigo" onClick={() => { if (window.confirm('Liberar esta vaga?')) agir(() => liberarVaga(p.id, n)) }}>Liberar vaga</button>
                 </p>
               ))}
               {minhas.length > 0 && (
@@ -116,8 +137,8 @@ function Painel() {
                     <li key={`${r.token}/${r.id}`} className="presenca__pessoa">
                       <span>{r.nomeConvidado} · {nomeDe.get(r.token)}{r.pago ? ' · pago' : ''}</span>
                       <span className="confirmacao__botoes">
-                        <button type="button" onClick={() => agir(() => marcarPago(r.token, r.id, !r.pago))}>{r.pago ? 'Desmarcar pago' : 'Marcar como pago'}</button>
-                        <button type="button" className="confirmacao__discreto" onClick={() => { if (window.confirm(`Liberar a reserva de ${r.nomeConvidado}?`)) agir(() => liberar(r.token, r.id)) }}>Liberar</button>
+                        <button type="button" className={r.pago ? 'botao--secundario' : undefined} onClick={() => agir(() => marcarPago(r.token, r.id, !r.pago))}>{r.pago ? 'Desmarcar pago' : 'Marcar como pago'}</button>
+                        <button type="button" className="botao--perigo" onClick={() => { if (window.confirm(`Liberar a reserva de ${r.nomeConvidado}?`)) agir(() => liberar(r.token, r.id)) }}>Liberar</button>
                       </span>
                     </li>
                   ))}

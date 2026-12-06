@@ -360,6 +360,63 @@ describe('idade da criança', () => {
   })
 })
 
+describe('prévia detalhada', () => {
+  const linhas = [
+    linha(5, 'C0001', 'F001', 'Ana Teste', { familia: 'Família Silva', telefone: '11900000001', convidadoDe: 'Alisson', mesa: 'Mesa 1' }),
+    linha(6, 'C0002', 'F001', 'Bruno Teste', { familia: 'Família Silva', convidadoDe: 'Alisson' }),
+    linha(7, 'C0003', 'F002', 'Carla Teste', { adultos: 0, criancas: 1, idade: 6, convidadoDe: 'Thais' }),
+    linha(8, 'C0004', 'F003', 'Davi Teste', { adultos: 0, criancas: 1, convidadoDe: 'Casal' }),
+  ]
+  it('traz totais: pessoas, famílias, adultos, crianças e crianças sem idade', () => {
+    const p = planejarImportacao(linhas, vazio(), evento, gerar)
+    expect(p.resumo).toMatchObject({ pessoas: 4, familias: 3, adultos: 2, criancas: 2, criancasSemIdade: 1, comTelefone: 1, semTelefone: 2 })
+    expect(p.resumo.convidadoDe).toEqual({ Alisson: 2, Thais: 1, Casal: 1 })
+  })
+  it('lista cada família com os nomes das pessoas, tipo, idade e situação', () => {
+    const p = planejarImportacao(linhas, vazio(), evento, gerar)
+    const silva = p.familias.find((f) => f.codigo === 'F001')!
+    expect(silva).toMatchObject({ nome: 'Família Silva', situacao: 'nova', mesa: 'Mesa 1', convidadoDe: 'Alisson' })
+    expect(silva.pessoas.map((x) => x.nome)).toEqual(['Ana Teste', 'Bruno Teste'])
+    expect(silva.pessoas[0]).toMatchObject({ codigo: 'C0001', tipo: 'adulto', mudanca: 'nova' })
+    const carla = p.familias.find((f) => f.codigo === 'F002')!.pessoas[0]
+    expect(carla).toMatchObject({ tipo: 'crianca', idade: 6 })
+  })
+  it('nunca leva o número de telefone para a prévia', () => {
+    const p = planejarImportacao(linhas, vazio(), evento, gerar)
+    expect(JSON.stringify({ r: p.resumo, f: p.familias, d: p.removidasDetalhe })).not.toContain('11900000001')
+    expect(p.familias.find((f) => f.codigo === 'F001')!.temTelefone).toBe(true)
+  })
+  it('reimportar o mesmo arquivo marca tudo como "igual"', () => {
+    const b = new Banco()
+    importar(b, linhas)
+    const p = planejarImportacao(linhas, b.paraEstado(), evento, gerar)
+    expect(p.familias.every((f) => f.situacao === 'igual' && f.pessoas.every((x) => x.mudanca === 'igual'))).toBe(true)
+  })
+  it('mudanças aparecem: nome mudado é "alterada", ausente vai para removidasDetalhe com nome', () => {
+    const b = new Banco()
+    importar(b, linhas)
+    const novo = [{ ...linhas[0], nome: 'Ana T. Teste' }, linhas[2], linhas[3]]
+    const p = planejarImportacao(novo, b.paraEstado(), evento, gerar)
+    expect(p.familias.find((f) => f.codigo === 'F001')!.pessoas[0].mudanca).toBe('alterada')
+    expect(p.removidasDetalhe).toEqual([{ codigo: 'C0002', nome: 'Bruno Teste', familia: 'Família Silva' }])
+  })
+  it('família nova numa reimportação aparece como "nova"', () => {
+    const b = new Banco()
+    importar(b, linhas.slice(0, 2))
+    const p = planejarImportacao(linhas, b.paraEstado(), evento, gerar)
+    expect(p.familias.find((f) => f.codigo === 'F002')!.situacao).toBe('nova')
+    expect(p.familias.find((f) => f.codigo === 'F001')!.situacao).toBe('igual')
+  })
+  it('mesa sem valor calculado vira um aviso só, com a quantidade de linhas', () => {
+    const muitas = Array.from({ length: 5 }, (_, i) => linha(5 + i, `C000${i + 1}`, `F00${i + 1}`, `P${i}`, { mesaProblema: 'sem_valor' as const }))
+    const p = planejarImportacao(muitas, vazio(), undefined, gerar)
+    const avisosMesa = p.avisos.filter((a) => /mesa/i.test(a))
+    expect(avisosMesa).toHaveLength(1)
+    expect(avisosMesa[0]).toMatch(/5 linhas/)
+    expect(avisosMesa[0]).toMatch(/Ctrl\+S|salve/)
+  })
+})
+
 describe('evento', () => {
   it('não sobrescreve mensagem, foto, Pix nem dataLimite', () => {
     const b = new Banco()

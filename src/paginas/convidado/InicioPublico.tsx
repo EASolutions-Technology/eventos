@@ -19,11 +19,39 @@ export default function InicioPublico() {
     convite = null
   }
   const botao = convite && /^[0-9A-Za-z]{32}$/.test(convite) && (
-    <p><a className="botao" href={`#/c/${convite}`}>Abrir meu convite</a></p>
+    <div className="inicio__retorno">
+      <a className="botao" href={`#/c/${convite}`}>Abrir meu convite</a>
+    </div>
   )
 
-  if (erro) return <main className="inicio"><h1 className="inicio__nome">Alisson e Thais</h1><p role="alert">Não foi possível carregar as informações. Tente de novo em instantes.</p>{botao}</main>
-  if (config === undefined) return <main className="inicio"><h1 className="inicio__nome">Alisson e Thais</h1><p role="status">Carregando…</p></main>
-  if (config === null) return <main className="inicio"><h1 className="inicio__nome">Alisson e Thais</h1><p>Em breve, mais informações sobre o casamento.</p>{botao}</main>
+  if (erro) {
+    return (
+      <main className="inicio inicio--estado">
+        <p className="eyebrow">Portal do casamento</p>
+        <h1 className="inicio__nome">Alisson e Thais</h1>
+        <p role="alert" className="aviso aviso--erro">Não foi possível carregar as informações. Tente de novo em instantes.</p>
+        {botao}
+      </main>
+    )
+  }
+  if (config === undefined) {
+    return (
+      <main className="inicio inicio--estado">
+        <p className="eyebrow">Portal do casamento</p>
+        <h1 className="inicio__nome">Alisson e Thais</h1>
+        <p role="status" className="estado-carregando">Carregando…</p>
+      </main>
+    )
+  }
+  if (config === null) {
+    return (
+      <main className="inicio inicio--estado">
+        <p className="eyebrow">Outubro de 2028</p>
+        <h1 className="inicio__nome">Alisson e Thais</h1>
+        <p className="inicio__mensagem">Em breve, mais informações sobre o casamento.</p>
+        {botao}
+      </main>
+    )
+  }
   return <Inicio config={config}>{botao}</Inicio>
 }
