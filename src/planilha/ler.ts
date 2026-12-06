@@ -171,6 +171,12 @@ export async function lerPlanilha(arquivo: ArrayBuffer): Promise<PlanilhaLida> {
     linhas.push(l)
   }
 
+  // Fórmula de mesa sem valor guardado só é problema se a planilha NUNCA foi calculada (nenhuma linha
+  // tem mesa). Se foi, uma fórmula vazia só quer dizer que aquele grupo ainda não tem mesa.
+  if (linhas.some((l) => l.mesa !== undefined)) {
+    for (const l of linhas) if (l.mesaProblema === 'sem_valor') delete l.mesaProblema
+  }
+
   let evento: Partial<ConfigPublica> | undefined
   const portal = wb.getWorksheet('Portal')
   if (portal) {

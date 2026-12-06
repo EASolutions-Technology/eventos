@@ -132,3 +132,28 @@ describe('coluna "Grupo do convite (mesmo link)"', () => {
     expect(linhas.every((l) => l.codigo === '' && l.codigoFamilia === '')).toBe(true)
   })
 })
+
+describe('mesa: fórmula sem valor guardado', () => {
+  async function comMesa(valores: (number | null | undefined)[]) {
+    const ExcelJS = (await import('exceljs')).default
+    const wb = new ExcelJS.Workbook()
+    const c = wb.addWorksheet('Convidados')
+    c.getRow(4).values = ['Nome', 'Convidado de', 'Grupo', 'Adultos', 'Crianças', 'Total', 'Telefone']
+    valores.forEach((v, i) => {
+      const r = 5 + i
+      c.getRow(r).values = [`Pessoa ${i}`, 'Alisson', 'G', 1, 0, 1]
+      c.getCell(r, 12).value = { formula: `IF(C${r}="","",1)`, ...(v !== undefined && v !== null ? { result: v } : {}) } as never
+    })
+    const buf = await wb.xlsx.writeBuffer()
+    return (buf as ArrayBuffer).slice(0)
+  }
+  it('planilha nunca calculada (nenhuma fórmula com valor): avisa em todas as linhas', async () => {
+    const { linhas } = await lerPlanilha(await comMesa([undefined, undefined]))
+    expect(linhas.every((l) => l.mesaProblema === 'sem_valor')).toBe(true)
+  })
+  it('planilha calculada: fórmula que deu vazio não é problema (grupo sem mesa)', async () => {
+    const { linhas } = await lerPlanilha(await comMesa([3, undefined, 4]))
+    expect(linhas.map((l) => l.mesa)).toEqual(['3', undefined, '4'])
+    expect(linhas.some((l) => l.mesaProblema === 'sem_valor')).toBe(false)
+  })
+})
