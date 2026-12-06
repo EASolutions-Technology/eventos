@@ -43,6 +43,9 @@ export default defineConfig(({ mode }) => {
               ],
             },
             workbox: {
+              cleanupOutdatedCaches: true,
+              skipWaiting: true,
+              clientsClaim: true,
               globPatterns: ['**/*.{html,css,js,svg,png,ico,woff2}'],
               // painel e portaria (exceljs, leitor de QR) não precisam ser baixados na instalação do convidado
               globIgnores: ['**/Painel-*.js', '**/Portaria-*.js', '**/exceljs-*.js', '**/zxing-*.js'],
