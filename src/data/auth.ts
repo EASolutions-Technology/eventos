@@ -1,8 +1,9 @@
-import { getRedirectResult, GoogleAuthProvider, onAuthStateChanged, signInWithPopup, signInWithRedirect, signOut } from 'firebase/auth'
+import { getRedirectResult, GoogleAuthProvider, onAuthStateChanged, signInWithPopup, signInWithRedirect, signOut, type User } from 'firebase/auth'
 import { doc, getDoc } from 'firebase/firestore'
 import { useEffect, useState } from 'react'
 import { abertoComoApp, ehIOS } from '../instalacao'
 import { auth, db } from './firebase'
+import { usarEventoAtual } from './escopo'
 
 export type Papel = 'noivo' | 'portaria'
 export type Sessao =
@@ -12,35 +13,56 @@ export type Sessao =
 
 const MSG_FALHA = 'Não foi possível entrar. Tente de novo.'
 
-/** Quem está logado e qual o papel dele (lido em autorizados/{email em minúsculas}). */
+type Login = { estado: 'carregando' } | { estado: 'deslogado'; erro?: string } | { estado: 'logado'; email: string; verificado: boolean }
+
+/** Quem está logado. O papel é o do evento que o painel está gerenciando (eventos/{evento}/acessos/{email}). */
 export function usarSessao(): Sessao {
-  const [sessao, setSessao] = useState<Sessao>({ estado: 'carregando' })
+  const evento = usarEventoAtual()
+  const [login, setLogin] = useState<Login>({ estado: 'carregando' })
+  const [papel, setPapel] = useState<{ de: string; papel: Papel | null; erro?: string } | null>(null)
+
   useEffect(() => {
     let ativo = true
     // Volta do login por redirecionamento (app instalado no iPhone): o usuário chega pelo onAuthStateChanged;
     // aqui só aparece o erro, se houver.
     getRedirectResult(auth).catch(() => {
-      if (ativo) setSessao((s) => (s.estado === 'logado' ? s : { estado: 'deslogado', erro: MSG_FALHA }))
+      if (ativo) setLogin((s) => (s.estado === 'logado' ? s : { estado: 'deslogado', erro: MSG_FALHA }))
     })
-    const parar = onAuthStateChanged(auth, async (user) => {
-      if (!user) return setSessao((s) => (s.estado === 'deslogado' ? s : { estado: 'deslogado' }))
+    const parar = onAuthStateChanged(auth, (user: User | null) => {
+      if (!user) return setLogin((s) => (s.estado === 'deslogado' ? s : { estado: 'deslogado' }))
       const email = (user.email ?? '').toLowerCase()
-      const viaGoogle = user.emailVerified && user.providerData.some((p) => p.providerId === 'google.com')
-      if (!viaGoogle || !email) return setSessao({ estado: 'logado', email, papel: null })
-      try {
-        const snap = await getDoc(doc(db, 'autorizados', email))
-        const papel = snap.exists() ? snap.data().papel : null
-        setSessao({ estado: 'logado', email, papel: papel === 'noivo' || papel === 'portaria' ? papel : null })
-      } catch {
-        setSessao({ estado: 'logado', email, papel: null, erro: 'Não foi possível verificar o acesso.' })
-      }
+      const verificado = user.emailVerified && user.providerData.some((p) => p.providerId === 'google.com')
+      setLogin({ estado: 'logado', email, verificado: Boolean(verificado && email) })
     })
     return () => {
       ativo = false
       parar()
     }
   }, [])
-  return sessao
+
+  useEffect(() => {
+    if (login.estado !== 'logado' || !login.verificado) return
+    const chave = `${evento}/${login.email}`
+    let vivo = true
+    getDoc(doc(db, `eventos/${evento}/acessos/${login.email}`))
+      .then((snap) => {
+        const p = snap.exists() ? snap.data().papel : null
+        if (vivo) setPapel({ de: chave, papel: p === 'noivo' || p === 'portaria' ? p : null })
+      })
+      .catch(() => {
+        if (vivo) setPapel({ de: chave, papel: null, erro: 'Não foi possível verificar o acesso.' })
+      })
+    return () => {
+      vivo = false
+    }
+  }, [login, evento])
+
+  if (login.estado === 'carregando') return { estado: 'carregando' }
+  if (login.estado === 'deslogado') return { estado: 'deslogado', erro: login.erro }
+  if (!login.verificado) return { estado: 'logado', email: login.email, papel: null }
+  const atual = papel && papel.de === `${evento}/${login.email}` ? papel : null
+  if (!atual) return { estado: 'carregando' }
+  return { estado: 'logado', email: login.email, papel: atual.papel, erro: atual.erro }
 }
 
 export function usarPapel(): 'carregando' | Papel | null {

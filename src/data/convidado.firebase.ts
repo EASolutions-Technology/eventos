@@ -1,9 +1,10 @@
 import { doc, collection, getDoc, onSnapshot, setDoc, Timestamp, updateDoc } from 'firebase/firestore'
 import { db } from './firebase'
+import { caminhoDoToken, caminhoEvento } from './escopo'
 import { FalhaSalvar } from '../domain/erros'
 import { idadeValida } from '../domain/idade'
 import { normalizarNome } from '../domain/nome'
-import { novoCodigoPessoa } from '../domain/token'
+import { EVENTO_PADRAO, eventoDoToken, novoCodigoPessoa } from '../domain/token'
 import type { ConfigPublica, Pessoa, Tipo } from '../domain/tipos'
 
 export type EstadoFamilia =
@@ -12,6 +13,11 @@ export type EstadoFamilia =
   | { estado: 'ok'; nome: string; ingressoId?: string; pessoas: Pessoa[] }
 
 const colador = new Intl.Collator('pt-BR', { sensitivity: 'base' })
+
+const famDoc = (token: string) => doc(db, caminhoDoToken(token, `familias/${token}`))
+const pessoaDoc = (token: string, codigo: string) => doc(db, caminhoDoToken(token, `familias/${token}/pessoas/${codigo}`))
+const pessoasCol = (token: string) => collection(db, caminhoDoToken(token, `familias/${token}/pessoas`))
+const eventoDocDoToken = (token: string) => doc(db, caminhoEvento(eventoDoToken(token)))
 
 /** Escuta a família e as pessoas dela. Sempre com callback de erro: sem ele o SDK escreve o token no console. */
 export function ouvirConvidado(token: string, cb: (e: EstadoFamilia) => void): () => void {
@@ -32,7 +38,7 @@ export function ouvirConvidado(token: string, cb: (e: EstadoFamilia) => void): (
     emitir()
   }
   const p1 = onSnapshot(
-    doc(db, 'familias', token),
+    famDoc(token),
     { includeMetadataChanges: true },
     (s) => {
       if (!s.exists()) {
@@ -47,7 +53,7 @@ export function ouvirConvidado(token: string, cb: (e: EstadoFamilia) => void): (
     falhou,
   )
   const p2 = onSnapshot(
-    collection(db, `familias/${token}/pessoas`),
+    pessoasCol(token),
     (s) => {
       pessoas = s.docs.map((d) => ({ ...(d.data() as Pessoa), codigo: d.id }))
       emitir()
@@ -60,9 +66,14 @@ export function ouvirConvidado(token: string, cb: (e: EstadoFamilia) => void): (
   }
 }
 
-export function ouvirConfigPublica(cb: (c: ConfigPublica | null) => void, erro: () => void): () => void {
+/** Configuração pública de um evento. Sem evento, o do casamento original (página inicial pública). */
+export function ouvirConfigPublica(
+  cb: (c: ConfigPublica | null) => void,
+  erro: () => void,
+  evento: string = EVENTO_PADRAO,
+): () => void {
   return onSnapshot(
-    doc(db, 'config/publico'),
+    doc(db, caminhoEvento(evento)),
     (s) => {
       if (!s.exists()) return cb(null)
       const d = s.data()
@@ -78,12 +89,12 @@ const codigoDe = (e: unknown) => (e as { code?: string }).code
 /** Por que as regras recusaram? Link que deixou de valer, prazo vencido, ou outra coisa (tentar de novo). */
 async function explicarRecusa(token: string): Promise<FalhaSalvar> {
   try {
-    await getDoc(doc(db, 'familias', token))
+    await getDoc(famDoc(token))
   } catch (e) {
     return new FalhaSalvar(codigoDe(e) === 'permission-denied' ? 'invalido' : 'sem-internet')
   }
   try {
-    const limite = (await getDoc(doc(db, 'config/publico'))).data()?.dataLimite as Timestamp | null | undefined
+    const limite = (await getDoc(eventoDocDoToken(token))).data()?.dataLimite as Timestamp | null | undefined
     if (limite && limite.toMillis() <= Date.now()) return new FalhaSalvar('encerrado')
   } catch {
     /* sem resposta: cai em "tente novamente" */
@@ -110,20 +121,18 @@ async function salvar(token: string, op: () => Promise<unknown>): Promise<void> 
 }
 
 export const responder = (token: string, codigo: string, presenca: 'confirmado' | 'nao') =>
-  salvar(token, () => updateDoc(doc(db, `familias/${token}/pessoas/${codigo}`), { presenca }))
+  salvar(token, () => updateDoc(pessoaDoc(token, codigo), { presenca }))
 
 export async function corrigirNome(token: string, pessoa: Pick<Pessoa, 'codigo' | 'nome'>, novo: string): Promise<void> {
   const nome = normalizarNome(novo)
   if (nome === null) throw new Error('Nome inválido.')
   if (nome === pessoa.nome) return
-  await salvar(token, () =>
-    updateDoc(doc(db, `familias/${token}/pessoas/${pessoa.codigo}`), { nome, nomeAnterior: pessoa.nome }),
-  )
+  await salvar(token, () => updateDoc(pessoaDoc(token, pessoa.codigo), { nome, nomeAnterior: pessoa.nome }))
 }
 
 export async function corrigirIdade(token: string, codigo: string, idade: number): Promise<void> {
   if (!idadeValida(idade)) throw new Error('Idade inválida.')
-  await salvar(token, () => updateDoc(doc(db, `familias/${token}/pessoas/${codigo}`), { idade }))
+  await salvar(token, () => updateDoc(pessoaDoc(token, codigo), { idade }))
 }
 
 export interface NovaPessoaDados {
@@ -138,8 +147,9 @@ export async function pedirPessoa(token: string, dados: NovaPessoaDados, codigo 
   if (limpo === null) throw new Error('Nome inválido.')
   if (dados.tipo === 'crianca' && !idadeValida(dados.idade)) throw new Error('Idade inválida.')
   await salvar(token, () =>
-    setDoc(doc(db, `familias/${token}/pessoas/${codigo}`), {
+    setDoc(pessoaDoc(token, codigo), {
       nome: limpo, tipo: dados.tipo, presenca: 'confirmado', situacao: 'pendente', removida: false, origem: 'portal',
+      eventoId: eventoDoToken(token),
       ...(dados.tipo === 'crianca' ? { idade: dados.idade } : {}),
     }),
   )

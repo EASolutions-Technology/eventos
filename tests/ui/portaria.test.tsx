@@ -12,6 +12,8 @@ const m = vi.hoisted(() => ({
 const sessao = vi.hoisted(() => ({ atual: { estado: 'logado', email: 'p@t.com', papel: 'portaria' } as any }))
 
 vi.mock('../../src/data/auth', () => ({ usarSessao: () => sessao.atual, entrarComGoogle: vi.fn(), sair: vi.fn() }))
+vi.mock('../../src/data/eventos', () => ({ listarMeusEventos: async () => [], evento: async () => null, criarEvento: vi.fn(), salvarCabecalhoEvento: vi.fn(), TIPOS_EVENTO: [] }))
+vi.mock('../../src/data/migracao', () => ({ migrarCasamento: vi.fn() }))
 vi.mock('../../src/data/ingressos', () => ({
   ouvirPortaria: m.ouvirPortaria, registrarEntrada: m.registrarEntrada, corrigirEntrada: m.corrigirEntrada,
 }))

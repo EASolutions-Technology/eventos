@@ -1,8 +1,10 @@
+import { TOKEN_RE } from './token'
+
 export const semAcento = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
 
 /** Link da família. O token fica depois do # e não chega aos logs do servidor. */
 export function linkFamilia(base: string, token: string): string {
-  if (!/^[0-9A-Za-z]{32}$/.test(token)) throw new Error('Token de família inválido.')
+  if (!TOKEN_RE.test(token)) throw new Error('Token de família inválido.')
   const limpa = base.replace(/#.*$/, '').replace(/\/+$/, '')
   return `${limpa}/#/c/${token}`
 }
@@ -10,8 +12,8 @@ export function linkFamilia(base: string, token: string): string {
 /** Token do convite a partir do link completo ou só do código; null se não houver um token válido. */
 export function extrairToken(texto: string): string | null {
   const t = texto.trim()
-  if (/^[0-9A-Za-z]{32}$/.test(t)) return t
-  return /#\/c\/([0-9A-Za-z]{32})(?![0-9A-Za-z])/.exec(t)?.[1] ?? null
+  if (TOKEN_RE.test(t)) return t
+  return /#\/c\/((?:[a-z0-9][a-z0-9-]{2,39}\.)?[0-9A-Za-z]{32})(?![0-9A-Za-z])/.exec(t)?.[1] ?? null
 }
 
 /** Telefone brasileiro só com dígitos e DDI 55; null se não for um número válido. */

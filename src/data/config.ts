@@ -1,5 +1,9 @@
 import { deleteField, doc, getDoc, setDoc, Timestamp } from 'firebase/firestore'
 import { db } from './firebase'
+import { eventoAtual } from './escopo'
+
+/** Documento do evento atual: a configuração (mensagem, locais, Pix, prazo) fica nele. */
+const docEvento = () => doc(db, `eventos/${eventoAtual()}`)
 
 export interface CamposEvento {
   mensagem: string
@@ -20,7 +24,7 @@ export interface CamposPix {
 const vazio = (v: string) => (v.trim() ? v.trim() : deleteField())
 
 export async function lerEvento(): Promise<Partial<CamposEvento> & { igrejaData?: string }> {
-  const s = await getDoc(doc(db, 'config/publico'))
+  const s = await getDoc(docEvento())
   if (!s.exists()) return {}
   const d = s.data()
   return {
@@ -39,7 +43,7 @@ export async function lerEvento(): Promise<Partial<CamposEvento> & { igrejaData?
 /** Grava mensagem, foto, prazo e locais. Datas e roteiro só mudam pela planilha (aba Portal); o Pix, em Presentes. */
 export async function salvarEvento(c: CamposEvento): Promise<void> {
   await setDoc(
-    doc(db, 'config/publico'),
+    docEvento(),
     {
       mensagem: c.mensagem,
       fotoDataUrl: c.fotoDataUrl ?? deleteField(),
@@ -55,7 +59,7 @@ export async function salvarEvento(c: CamposEvento): Promise<void> {
 }
 
 export async function lerPix(): Promise<CamposPix> {
-  const s = await getDoc(doc(db, 'config/publico'))
+  const s = await getDoc(docEvento())
   const d = s.exists() ? s.data() : {}
   return { pixChave: d.pixChave ?? '', pixNome: d.pixNome ?? '' }
 }
@@ -64,7 +68,7 @@ export async function lerPix(): Promise<CamposPix> {
 export async function salvarPix(c: CamposPix): Promise<void> {
   const semChave = !c.pixChave.trim()
   await setDoc(
-    doc(db, 'config/publico'),
+    docEvento(),
     { pixChave: vazio(c.pixChave), pixNome: semChave ? deleteField() : vazio(c.pixNome) },
     { merge: true },
   )

@@ -29,35 +29,36 @@ const noivo = () => google('noivo@teste.com')
 const anon = () => env.unauthenticatedContext().firestore()
 
 const pessoa = (o: Record<string, unknown> = {}) => ({
-  nome: 'Fulano', nomeNaPlanilha: 'Fulano', tipo: 'adulto', presenca: 'confirmado', situacao: 'aprovada', removida: false, origem: 'planilha', ...o,
+  nome: 'Fulano', nomeNaPlanilha: 'Fulano', tipo: 'adulto', presenca: 'confirmado', situacao: 'aprovada', removida: false, origem: 'planilha',
+  eventoId: 'casamento', ...o,
 })
 
 async function semear(confirmados = 4) {
   await env.clearFirestore()
   await env.withSecurityRulesDisabled(async (ctx) => {
     const db = ctx.firestore()
-    await setDoc(doc(db, `familias/${T}`), { codigo: 'F001', nome: 'Família Teste', ingressoId: ING, ativa: true })
-    await setDoc(doc(db, `ingressos/${ING}`), { token: T, nomeFamilia: 'Família Teste', mesa: 'Mesa 1', entraram: 0 })
-    for (let i = 0; i < confirmados; i++) await setDoc(doc(db, `familias/${T}/pessoas/C000${i}`), pessoa({ nome: `Pessoa ${i}` }))
-    await setDoc(doc(db, `familias/${T}/pessoas/C0099`), pessoa({ nome: 'Pendente', situacao: 'pendente' }))
-    await setDoc(doc(db, `familias/${T}/pessoas/C0098`), pessoa({ nome: 'Não vai', presenca: 'nao' }))
-    await setDoc(doc(db, 'autorizados/noivo@teste.com'), { papel: 'noivo' })
-    for (const n of [1, 2]) await setDoc(doc(db, `autorizados/porta${n}@teste.com`), { papel: 'portaria' })
+    await setDoc(doc(db, `eventos/casamento/familias/${T}`), { codigo: 'F001', nome: 'Família Teste', ingressoId: ING, ativa: true })
+    await setDoc(doc(db, `eventos/casamento/ingressos/${ING}`), { token: T, nomeFamilia: 'Família Teste', mesa: 'Mesa 1', entraram: 0 })
+    for (let i = 0; i < confirmados; i++) await setDoc(doc(db, `eventos/casamento/familias/${T}/pessoas/C000${i}`), pessoa({ nome: `Pessoa ${i}` }))
+    await setDoc(doc(db, `eventos/casamento/familias/${T}/pessoas/C0099`), pessoa({ nome: 'Pendente', situacao: 'pendente' }))
+    await setDoc(doc(db, `eventos/casamento/familias/${T}/pessoas/C0098`), pessoa({ nome: 'Não vai', presenca: 'nao' }))
+    await setDoc(doc(db, 'eventos/casamento/acessos/noivo@teste.com'), { papel: 'noivo', email: 'noivo@teste.com' })
+    for (const n of [1, 2]) await setDoc(doc(db, `eventos/casamento/acessos/porta${n}@teste.com`), { papel: 'portaria', email: `porta${n}@teste.com` })
   })
 }
 beforeEach(() => semear())
 
-const ref = (db: ReturnType<typeof anon>) => doc(db, `ingressos/${ING}`)
+const ref = (db: ReturnType<typeof anon>) => doc(db, `eventos/casamento/ingressos/${ING}`)
 
 describe('regras do ingresso', () => {
   it('sem login e convidado não leem nem gravam', async () => {
     await assertFails(getDoc(ref(anon())))
     await assertFails(updateDoc(ref(anon()), { entraram: 1 }))
-    await assertFails(setDoc(doc(anon(), 'ingressos/novo'), { entraram: 0 }))
+    await assertFails(setDoc(doc(anon(), 'eventos/casamento/ingressos/novo'), { entraram: 0 }))
   })
   it('portaria lê o ingresso e as pessoas', async () => {
     await assertSucceeds(getDoc(ref(portaria())))
-    await assertSucceeds(getDocs(collection(portaria(), `familias/${T}/pessoas`)))
+    await assertSucceeds(getDocs(collection(portaria(), `eventos/casamento/familias/${T}/pessoas`)))
   })
   it('portaria aumenta entraram e grava primeiraEntrada só na primeira vez', async () => {
     const db = portaria()
@@ -70,7 +71,7 @@ describe('regras do ingresso', () => {
     await assertFails(updateDoc(ref(portaria()), { entraram: 1 }))
   })
   it('portaria não diminui, não mantém e não passa de +30', async () => {
-    await env.withSecurityRulesDisabled(async (ctx) => updateDoc(doc(ctx.firestore(), `ingressos/${ING}`), { entraram: 3, primeiraEntrada: new Date() }))
+    await env.withSecurityRulesDisabled(async (ctx) => updateDoc(doc(ctx.firestore(), `eventos/casamento/ingressos/${ING}`), { entraram: 3, primeiraEntrada: new Date() }))
     await assertFails(updateDoc(ref(portaria()), { entraram: 2 }))
     await assertFails(updateDoc(ref(portaria()), { entraram: 3 }))
     await assertFails(updateDoc(ref(portaria()), { entraram: 34 }))
@@ -80,13 +81,13 @@ describe('regras do ingresso', () => {
     await assertFails(updateDoc(ref(portaria()), { entraram: 1, primeiraEntrada: serverTimestamp(), token: 'x' }))
     await assertFails(updateDoc(ref(portaria()), { nomeFamilia: 'Outra' }))
     await assertFails(updateDoc(ref(portaria()), { mesa: 'Mesa 9' }))
-    await assertFails(setDoc(doc(portaria(), 'ingressos/novo'), { token: 'x', nomeFamilia: 'y', entraram: 0 }))
+    await assertFails(setDoc(doc(portaria(), 'eventos/casamento/ingressos/novo'), { token: 'x', nomeFamilia: 'y', entraram: 0 }))
     await assertFails(deleteDoc(ref(portaria())))
   })
   it('noivo corrige para baixo e cria ingresso', async () => {
-    await env.withSecurityRulesDisabled(async (ctx) => updateDoc(doc(ctx.firestore(), `ingressos/${ING}`), { entraram: 3 }))
+    await env.withSecurityRulesDisabled(async (ctx) => updateDoc(doc(ctx.firestore(), `eventos/casamento/ingressos/${ING}`), { entraram: 3 }))
     await assertSucceeds(updateDoc(ref(noivo()), { entraram: 1 }))
-    await assertSucceeds(setDoc(doc(noivo(), 'ingressos/novo'), { token: 'x', nomeFamilia: 'y', entraram: 0 }))
+    await assertSucceeds(setDoc(doc(noivo(), 'eventos/casamento/ingressos/novo'), { token: 'x', nomeFamilia: 'y', entraram: 0 }))
     await assertSucceeds(deleteDoc(ref(noivo()))) // o noivo apaga ao substituir a importação
   })
 })
@@ -95,7 +96,7 @@ describe('registrarEntradaEm', () => {
   const lerEntraram = async () => {
     let valor: number | undefined
     await env.withSecurityRulesDisabled(async (ctx) => {
-      valor = (await getDoc(doc(ctx.firestore(), `ingressos/${ING}`))).data()?.entraram as number
+      valor = (await getDoc(doc(ctx.firestore(), `eventos/casamento/ingressos/${ING}`))).data()?.entraram as number
     })
     return valor
   }
@@ -124,29 +125,29 @@ describe('registrarEntradaEm', () => {
     expect(await lerEntraram()).toBeLessThanOrEqual(4)
   })
   it('se a pessoa passa a "não vai", restam diminui', async () => {
-    await env.withSecurityRulesDisabled(async (ctx) => updateDoc(doc(ctx.firestore(), `familias/${T}/pessoas/C0003`), { presenca: 'nao' }))
+    await env.withSecurityRulesDisabled(async (ctx) => updateDoc(doc(ctx.firestore(), `eventos/casamento/familias/${T}/pessoas/C0003`), { presenca: 'nao' }))
     expect(await registrarEntradaEm(portaria() as never, ING, 4)).toEqual({ ok: false, restam: 3 })
   })
   it('depois de trocar o link (token novo no ingresso), o registro ainda funciona', async () => {
     const NOVO = 'tokenNovoInventado00000000000009'
     await env.withSecurityRulesDisabled(async (ctx) => {
       const db = ctx.firestore()
-      await updateDoc(doc(db, `familias/${T}`), { ativa: false })
-      await setDoc(doc(db, `familias/${NOVO}`), { codigo: 'F001', nome: 'Família Teste', ingressoId: ING, ativa: true })
-      await updateDoc(doc(db, `ingressos/${ING}`), { token: NOVO })
-      for (let i = 0; i < 4; i++) await setDoc(doc(db, `familias/${NOVO}/pessoas/C000${i}`), pessoa())
+      await updateDoc(doc(db, `eventos/casamento/familias/${T}`), { ativa: false })
+      await setDoc(doc(db, `eventos/casamento/familias/${NOVO}`), { codigo: 'F001', nome: 'Família Teste', ingressoId: ING, ativa: true })
+      await updateDoc(doc(db, `eventos/casamento/ingressos/${ING}`), { token: NOVO })
+      for (let i = 0; i < 4; i++) await setDoc(doc(db, `eventos/casamento/familias/${NOVO}/pessoas/C000${i}`), pessoa())
     })
     expect((await registrarEntradaEm(portaria() as never, ING, 4)).ok).toBe(true)
   })
   it('com o token do ingresso atrasado, acha a família ativa pelo ingressoId', async () => {
-    await env.withSecurityRulesDisabled(async (ctx) => updateDoc(doc(ctx.firestore(), `ingressos/${ING}`), { token: 'tokenVelho000000000000000000000001' }))
+    await env.withSecurityRulesDisabled(async (ctx) => updateDoc(doc(ctx.firestore(), `eventos/casamento/ingressos/${ING}`), { token: 'tokenVelho000000000000000000000001' }))
     expect((await registrarEntradaEm(portaria() as never, ING, 1)).ok).toBe(true)
   })
   it('ingresso inexistente dá erro', async () => {
     await expect(registrarEntradaEm(portaria() as never, 'naoexiste00000000000000000000000', 1)).rejects.toThrow()
   })
   it('só noivo corrige a entrada', async () => {
-    await env.withSecurityRulesDisabled(async (ctx) => updateDoc(doc(ctx.firestore(), `ingressos/${ING}`), { entraram: 3 }))
+    await env.withSecurityRulesDisabled(async (ctx) => updateDoc(doc(ctx.firestore(), `eventos/casamento/ingressos/${ING}`), { entraram: 3 }))
     await expect(corrigirEntradaEm(portaria() as never, ING, 1)).rejects.toThrow()
     await corrigirEntradaEm(noivo() as never, ING, 1)
     expect(await lerEntraram()).toBe(1)

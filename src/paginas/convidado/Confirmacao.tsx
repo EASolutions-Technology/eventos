@@ -4,7 +4,7 @@ import { corrigirIdade, corrigirNome, ouvirConfigPublica, ouvirConvidado, pedirP
 import { FalhaSalvar } from '../../domain/erros'
 import { formatarIdade, idadeValida } from '../../domain/idade'
 import { normalizarNome } from '../../domain/nome'
-import { novoCodigoPessoa, tokenValido } from '../../domain/token'
+import { eventoDoToken, novoCodigoPessoa, tokenValido } from '../../domain/token'
 import type { ConfigPublica, Pessoa, Tipo } from '../../domain/tipos'
 import Inicio from './Inicio'
 import { CHAVE_ULTIMO_CONVITE } from './InicioPublico'
@@ -253,7 +253,7 @@ export default function Confirmacao() {
       try { localStorage.setItem(CHAVE_ULTIMO_CONVITE, token) } catch { /* modo privado: tudo bem */ }
     }
   }, [valido, token, familia.estado])
-  useEffect(() => (valido ? ouvirConfigPublica(setConfig, () => setConfig(null)) : undefined), [valido])
+  useEffect(() => (valido ? ouvirConfigPublica(setConfig, () => setConfig(null), eventoDoToken(token)) : undefined), [valido, token])
 
   const executar: Executar = async (fn) => {
     try {

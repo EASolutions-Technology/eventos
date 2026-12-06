@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { lerPix, salvarPix } from '../../data/config'
+import { eventoAtual } from '../../data/escopo'
 import { ouvirConfigPublica } from '../../data/convidado'
 import { ouvirFamilias } from '../../data/familias'
 import { definirAtivo, liberar, liberarVaga, marcarPago, ouvirPresentes, ouvirReservasAdmin, salvarPresente, type PresenteComVagas, type ReservaLida } from '../../data/presentes'
@@ -67,7 +68,7 @@ const textoValor = (p: PresenteComVagas) =>
 /** A lista exatamente como o convidado vê (só os ativos), sem reservar de verdade. */
 function PreviaConvidado({ presentes }: { presentes: PresenteComVagas[] }) {
   const [config, setConfig] = useState<ConfigPublica | null>(null)
-  useEffect(() => ouvirConfigPublica(setConfig, () => setConfig(null)), [])
+  useEffect(() => ouvirConfigPublica(setConfig, () => setConfig(null), eventoAtual()), [])
   const visiveis = presentes.filter((p) => p.ativo)
   const escondidos = presentes.length - visiveis.length
   return (

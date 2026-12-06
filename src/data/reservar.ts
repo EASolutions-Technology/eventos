@@ -1,10 +1,11 @@
 import { doc, runTransaction, serverTimestamp, type Firestore } from 'firebase/firestore'
 import { normalizarNome } from '../domain/nome'
+import { eventoDoToken } from '../domain/token'
 
 /**
  * Reserva uma vaga do presente. Tudo numa transação: se duas famílias disputam a última vaga,
  * uma recebe 'ok' e a outra 'esgotado'. Só importa o `db`, para os testes usarem o emulador.
- * Vagas: presentes/{id}/vagas/{0..quantidade-1}; reserva: familias/{token}/reservas/{id}_{n}.
+ * O evento vem do token. Dentro dele: presentes/{id}/vagas/{0..quantidade-1}; reserva: familias/{token}/reservas/{id}_{n}.
  */
 export async function reservarEm(db: Firestore, token: string, presenteId: string, nomeConvidado: string): Promise<'ok' | 'esgotado'> {
   const nome = normalizarNome(nomeConvidado)
@@ -28,22 +29,24 @@ export async function reservarEm(db: Firestore, token: string, presenteId: strin
 
 function tentar(db: Firestore, token: string, presenteId: string, nome: string): Promise<'ok' | 'esgotado'> {
   return runTransaction(db, async (t) => {
-    const familia = await t.get(doc(db, 'familias', token))
+    const evento = eventoDoToken(token)
+    const base = `eventos/${evento}`
+    const familia = await t.get(doc(db, `${base}/familias/${token}`))
     if (!familia.exists()) throw new Error('Família não encontrada.')
-    const presente = await t.get(doc(db, 'presentes', presenteId))
+    const presente = await t.get(doc(db, `${base}/presentes/${presenteId}`))
     if (!presente.exists() || presente.data().ativo !== true) throw new Error('Presente indisponível.')
 
     const quantidade = presente.data().quantidade as number
     const vagas = await Promise.all(
-      Array.from({ length: quantidade }, (_, n) => t.get(doc(db, `presentes/${presenteId}/vagas/${n}`))),
+      Array.from({ length: quantidade }, (_, n) => t.get(doc(db, `${base}/presentes/${presenteId}/vagas/${n}`))),
     )
     const livre = vagas.findIndex((v) => !v.exists())
     if (livre === -1) return 'esgotado' as const
 
     const codigo = familia.data().codigo as string
-    t.set(doc(db, `presentes/${presenteId}/vagas/${livre}`), { ocupada: true, familia: codigo })
-    t.set(doc(db, `familias/${token}/reservas/${presenteId}_${livre}`), {
-      presenteId, vaga: livre, nomeConvidado: nome, pago: false, criadoEm: serverTimestamp(),
+    t.set(doc(db, `${base}/presentes/${presenteId}/vagas/${livre}`), { ocupada: true, familia: codigo, eventoId: evento })
+    t.set(doc(db, `${base}/familias/${token}/reservas/${presenteId}_${livre}`), {
+      presenteId, vaga: livre, nomeConvidado: nome, pago: false, criadoEm: serverTimestamp(), eventoId: evento,
     })
     return 'ok' as const
   })

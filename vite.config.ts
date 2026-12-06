@@ -4,7 +4,7 @@ import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
 
 // No modo demonstração (`vite --mode demo`), os módulos de dados trocam por versões em memória.
-const demo = ['auth', 'familias', 'config', 'importar', 'presentes', 'ingressos'].map((m) => ({
+const demo = ['auth', 'familias', 'config', 'importar', 'presentes', 'ingressos', 'eventos'].map((m) => ({
   find: new RegExp(`^(.*)/data/${m}$`),
   replacement: `$1/data/${m}.demo`,
 }))

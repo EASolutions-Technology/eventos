@@ -1,9 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { corrigirEntrada, ouvirPortaria, registrarEntrada } from '../../data/ingressos'
 import { lerQR } from '../../domain/entrada'
 import { buscarPortaria, type ItemPortaria } from '../../domain/portaria'
 import { usarSessao } from '../../data/auth'
-import Acesso from '../painel/Acesso'
+import Acesso, { usarEmailLogado } from '../painel/Acesso'
+import EscolhaEvento from '../EscolhaEvento'
+import { usarEventoAtual } from '../../data/escopo'
 
 const textoEstado = (i: ItemPortaria) =>
   i.semIngresso
@@ -14,7 +16,7 @@ const textoEstado = (i: ItemPortaria) =>
         ? 'Este ingresso já foi usado.'
         : `${i.avaliacao.restam} ${i.avaliacao.restam === 1 ? 'pode entrar' : 'podem entrar'}`
 
-function Tela({ noivo }: { noivo: boolean }) {
+function Tela({ noivo, seletor }: { noivo: boolean; seletor: ReactNode }) {
   const [itens, setItens] = useState<ItemPortaria[] | null>(null)
   const [aoVivo, setAoVivo] = useState(true)
   const [online, setOnline] = useState(() => typeof navigator === 'undefined' || navigator.onLine !== false)
@@ -167,6 +169,7 @@ function Tela({ noivo }: { noivo: boolean }) {
         </div>
         {noivo && <a className="botao botao--secundario" href="#/painel/presenca">Voltar ao painel</a>}
       </div>
+      {seletor}
 
       {semConexao && <p role="status" aria-label="Conexão" className="convidados__aviso">Sem internet: use a lista impressa</p>}
 
@@ -241,7 +244,10 @@ function Tela({ noivo }: { noivo: boolean }) {
 
 function ComPapel() {
   const s = usarSessao()
-  return <Tela noivo={s.estado === 'logado' && s.papel === 'noivo'} />
+  const evento = usarEventoAtual()
+  const email = usarEmailLogado()
+  // key: ao trocar de evento, a portaria recarrega a lista do evento novo.
+  return <Tela key={evento} noivo={s.estado === 'logado' && s.papel === 'noivo'} seletor={<EscolhaEvento email={email} />} />
 }
 
 export default function Portaria() {

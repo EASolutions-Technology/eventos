@@ -4,7 +4,8 @@ import { aplicarImportacao, carregarEstado } from '../../data/importar'
 import { formatarIdade } from '../../domain/idade'
 import type { EstadoAtual, FamiliaPrevia, PlanoImportacao } from '../../domain/importacao'
 import { atribuirCodigos, igual, planejarImportacao, planejarSubstituicao } from '../../domain/importacao'
-import { novoToken } from '../../domain/token'
+import { novoTokenDoEvento } from '../../domain/token'
+import { eventoAtual } from '../../data/escopo'
 import { lerPlanilha } from '../../planilha/ler'
 import Filtros from './Filtros'
 
@@ -31,7 +32,7 @@ export default function Importar() {
   const gerarLinks = () => {
     let usados = 0
     return () => {
-      if (usados >= sorteados.current.length) sorteados.current.push(novoToken())
+      if (usados >= sorteados.current.length) sorteados.current.push(novoTokenDoEvento(eventoAtual()))
       return sorteados.current[usados++]
     }
   }
@@ -40,7 +41,7 @@ export default function Importar() {
   const montarPlano = (l: NonNullable<typeof lido.current>, estado: EstadoAtual, m: Modo) => {
     const referencia: EstadoAtual = m === 'substituir' ? { familias: [], privado: {}, ingressos: {}, config: estado.config } : estado
     const { linhas, novos, reaproveitados, avisos: avisosCodigos } = atribuirCodigos(l.linhas, referencia)
-    const plano = m === 'substituir' ? planejarSubstituicao(linhas, estado, l.evento, gerarLinks()) : planejarImportacao(linhas, estado, l.evento)
+    const plano = m === 'substituir' ? planejarSubstituicao(linhas, estado, l.evento, gerarLinks()) : planejarImportacao(linhas, estado, l.evento, () => novoTokenDoEvento(eventoAtual()))
     if (novos + reaproveitados > 0) {
       plano.avisos.unshift(`Códigos atribuídos automaticamente: ${reaproveitados} reconhecidas, ${novos} novas.`)
     }

@@ -6,6 +6,8 @@ const sessao = vi.hoisted(() => ({ atual: { estado: 'logado', email: 'n@teste.co
 const f = vi.hoisted(() => ({ alterarPresenca: vi.fn(), decidir: vi.fn(), itens: [] as any[], cb: (_: unknown) => {} }))
 
 vi.mock('../../src/data/auth', () => ({ usarSessao: () => sessao.atual, entrarComGoogle: vi.fn(), sair: vi.fn() }))
+vi.mock('../../src/data/eventos', () => ({ listarMeusEventos: async () => [], evento: async () => null, criarEvento: vi.fn(), salvarCabecalhoEvento: vi.fn(), TIPOS_EVENTO: [] }))
+vi.mock('../../src/data/migracao', () => ({ migrarCasamento: vi.fn() }))
 vi.mock('../../src/data/familias', () => ({
   ouvirFamilias: (cb: (x: unknown) => void) => {
     f.cb = cb

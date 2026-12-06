@@ -1,6 +1,8 @@
 rules_version = '2';
 
 // Tudo é negado, a menos que uma regra abaixo permita.
+// Cada evento é uma árvore em eventos/{evento}. Quem administra um evento tem um documento em
+// eventos/{evento}/acessos/{email}. Pessoas, reservas e vagas guardam `eventoId` para as consultas de grupo.
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -10,21 +12,29 @@ service cloud.firestore {
         && request.auth.token.email_verified == true
         && request.auth.token.firebase.sign_in_provider == 'google.com';
     }
-    function papelDe(papel) {
-      return logadoGoogle()
-        && exists(/databases/$(database)/documents/autorizados/$(request.auth.token.email.lower()))
-        && get(/databases/$(database)/documents/autorizados/$(request.auth.token.email.lower())).data.papel == papel;
-    }
-    function ehNoivo() { return papelDe('noivo'); }
-    function ehPortaria() { return papelDe('portaria'); }
-    function equipe() { return ehNoivo() || ehPortaria(); }
+    function emailLogado() { return request.auth.token.email.lower(); }
 
-    function familiaAtiva(token) {
-      return get(/databases/$(database)/documents/familias/$(token)).data.ativa == true;
+    // Pode criar eventos: está na lista global de autorizados como noivo.
+    function autorizadoNoivo() {
+      return logadoGoogle()
+        && exists(/databases/$(database)/documents/autorizados/$(emailLogado()))
+        && get(/databases/$(database)/documents/autorizados/$(emailLogado())).data.papel == 'noivo';
+    }
+    function acessoEm(e, papel) {
+      return logadoGoogle()
+        && exists(/databases/$(database)/documents/eventos/$(e)/acessos/$(emailLogado()))
+        && get(/databases/$(database)/documents/eventos/$(e)/acessos/$(emailLogado())).data.papel == papel;
+    }
+    function ehNoivo(e) { return acessoEm(e, 'noivo'); }
+    function ehPortaria(e) { return acessoEm(e, 'portaria'); }
+    function equipe(e) { return ehNoivo(e) || ehPortaria(e); }
+
+    function familiaAtiva(e, token) {
+      return get(/databases/$(database)/documents/eventos/$(e)/familias/$(token)).data.ativa == true;
     }
     // Sem dataLimite (ou nula) não há prazo. Vale só para respostas sobre pessoas.
-    function dentroDoPrazo() {
-      let caminho = /databases/$(database)/documents/config/publico;
+    function dentroDoPrazo(e) {
+      let caminho = /databases/$(database)/documents/eventos/$(e);
       return !exists(caminho)
         || get(caminho).data.get('dataLimite', null) == null
         || request.time < get(caminho).data.get('dataLimite', null);
@@ -35,12 +45,16 @@ service cloud.firestore {
     function nomeOk(n) {
       return n is string && n.size() <= 80 && n.trim().size() > 0;
     }
+    function idEventoOk(e) {
+      return e.matches('^[a-z0-9][a-z0-9-]{2,39}$');
+    }
 
     // ---------- pessoas: o que o convidado pode fazer ----------
-    function pedidoValido(codigo) {
+    function pedidoValido(e, codigo) {
       let d = request.resource.data;
-      return d.keys().hasOnly(['nome', 'tipo', 'presenca', 'situacao', 'removida', 'origem', 'idade'])
-        && d.keys().hasAll(['nome', 'tipo', 'presenca', 'situacao', 'removida', 'origem'])
+      return d.keys().hasOnly(['nome', 'tipo', 'presenca', 'situacao', 'removida', 'origem', 'idade', 'eventoId'])
+        && d.keys().hasAll(['nome', 'tipo', 'presenca', 'situacao', 'removida', 'origem', 'eventoId'])
+        && d.eventoId == e
         && codigo.matches('^P[0-9A-Za-z]{20}$')
         && nomeOk(d.nome)
         && d.tipo in ['adulto', 'crianca']
@@ -65,34 +79,35 @@ service cloud.firestore {
     }
 
     // ---------- presentes e reservas ----------
-    function vagaPath(id, n) { return /databases/$(database)/documents/presentes/$(id)/vagas/$(n); }
-    function presenteAberto(id) {
-      let p = /databases/$(database)/documents/presentes/$(id);
+    function vagaPath(e, id, n) { return /databases/$(database)/documents/eventos/$(e)/presentes/$(id)/vagas/$(n); }
+    function presenteAberto(e, id) {
+      let p = /databases/$(database)/documents/eventos/$(e)/presentes/$(id);
       return exists(p) && get(p).data.ativo == true;
     }
     // "0".."99", sem zero à esquerda (senão "01" e "1" seriam a mesma vaga reservada duas vezes).
-    function nCanonico(id, n) {
+    function nCanonico(e, id, n) {
       return n.matches('^(0|[1-9][0-9]?)$')
-        && int(n) < get(/databases/$(database)/documents/presentes/$(id)).data.quantidade;
+        && int(n) < get(/databases/$(database)/documents/eventos/$(e)/presentes/$(id)).data.quantidade;
     }
     // A vaga só vale se a reserva correspondente é criada no mesmo lote.
-    function reservaCasa(tok, id, n) {
-      let r = /databases/$(database)/documents/familias/$(tok)/reservas/$(id + '_' + n);
-      return familiaAtiva(tok) && existsAfter(r)
+    function reservaCasa(e, tok, id, n) {
+      let r = /databases/$(database)/documents/eventos/$(e)/familias/$(tok)/reservas/$(id + '_' + n);
+      return familiaAtiva(e, tok) && existsAfter(r)
         && getAfter(r).data.presenteId == id && getAfter(r).data.vaga == int(n);
     }
-    function reservaValida(token, id) {
+    function reservaValida(e, token, id) {
       let d = request.resource.data;
-      let v = vagaPath(d.presenteId, string(d.vaga));
-      return d.keys().hasOnly(['presenteId', 'vaga', 'nomeConvidado', 'pago', 'criadoEm'])
-        && d.keys().hasAll(['presenteId', 'vaga', 'nomeConvidado', 'pago', 'criadoEm'])
+      let v = vagaPath(e, d.presenteId, string(d.vaga));
+      return d.keys().hasOnly(['presenteId', 'vaga', 'nomeConvidado', 'pago', 'criadoEm', 'eventoId'])
+        && d.keys().hasAll(['presenteId', 'vaga', 'nomeConvidado', 'pago', 'criadoEm', 'eventoId'])
+        && d.eventoId == e
         && d.presenteId is string && d.vaga is int
         && id == d.presenteId + '_' + string(d.vaga)
         && nomeOk(d.nomeConvidado)
         && d.pago == false
         && d.criadoEm == request.time
         && !exists(v) && existsAfter(v)
-        && getAfter(v).data.familia == get(/databases/$(database)/documents/familias/$(token)).data.codigo;
+        && getAfter(v).data.familia == get(/databases/$(database)/documents/eventos/$(e)/familias/$(token)).data.codigo;
     }
     function presenteValido() {
       let d = request.resource.data;
@@ -122,97 +137,138 @@ service cloud.firestore {
             : !m.hasAny(['primeiraEntrada']));
     }
 
-    // ---------- coleções ----------
-    match /config/publico {
-      allow get, list: if true;
-      allow create, update: if ehNoivo()
+    // ---------- eventos ----------
+    match /eventos/{e} {
+      allow get: if true; // a página do convidado lê o evento (dados públicos)
+      allow list: if false;
+      allow create: if idEventoOk(e)
+        && autorizadoNoivo()
+        && existsAfter(/databases/$(database)/documents/eventos/$(e)/acessos/$(emailLogado()))
+        && getAfter(/databases/$(database)/documents/eventos/$(e)/acessos/$(emailLogado())).data.papel == 'noivo';
+      allow update: if ehNoivo(e)
         && (!('dataLimite' in request.resource.data) || request.resource.data.dataLimite == null
             || request.resource.data.dataLimite is timestamp);
       allow delete: if false;
-    }
 
-    match /familias/{token} {
-      allow get: if resource.data.ativa == true || equipe();
-      allow list: if equipe();
-      allow create, update: if ehNoivo() && request.resource.data.ativa is bool;
-      allow delete: if ehNoivo(); // só ao substituir a importação (tela Importar)
-
-      match /pessoas/{codigo} {
-        allow get, list: if familiaAtiva(token) || equipe();
-        allow create: if ehNoivo()
-          || (familiaAtiva(token) && dentroDoPrazo() && pedidoValido(codigo));
-        allow update: if ehNoivo()
-          || (familiaAtiva(token) && dentroDoPrazo() && alteracaoValida());
-        allow delete: if ehNoivo(); // só ao substituir a importação
+      // Quem administra o evento. O primeiro acesso é o de quem criou o evento.
+      match /acessos/{email} {
+        allow get: if ehNoivo(e) || (logadoGoogle() && emailLogado() == email);
+        allow list: if ehNoivo(e);
+        allow create: if (ehNoivo(e)
+            || (!exists(/databases/$(database)/documents/eventos/$(e))
+                && autorizadoNoivo()
+                && emailLogado() == email
+                && request.resource.data.papel == 'noivo'))
+          && request.resource.data.keys().hasOnly(['papel', 'email'])
+          && request.resource.data.keys().hasAll(['papel', 'email'])
+          && request.resource.data.email == email
+          && request.resource.data.papel in ['noivo', 'portaria'];
+        allow update: if ehNoivo(e)
+          && request.resource.data.keys().hasOnly(['papel', 'email'])
+          && request.resource.data.email == email
+          && request.resource.data.papel in ['noivo', 'portaria'];
+        allow delete: if ehNoivo(e);
       }
 
-      // Reserva: nasce junto da vaga (mesmo lote). Só o noivo altera `pago` ou apaga.
-      match /reservas/{id} {
-        allow get, list: if familiaAtiva(token) || ehNoivo();
-        allow create: if ehNoivo() || (familiaAtiva(token) && reservaValida(token, id));
-        allow update: if ehNoivo()
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pago'])
-          && request.resource.data.pago is bool;
-        allow delete: if ehNoivo();
+      match /familias/{token} {
+        allow get: if resource.data.ativa == true || equipe(e);
+        allow list: if equipe(e);
+        allow create, update: if ehNoivo(e) && request.resource.data.ativa is bool;
+        allow delete: if ehNoivo(e); // só ao substituir a importação (tela Importar)
+
+        match /pessoas/{codigo} {
+          allow get, list: if familiaAtiva(e, token) || equipe(e);
+          allow create: if ehNoivo(e)
+            || (familiaAtiva(e, token) && dentroDoPrazo(e) && pedidoValido(e, codigo));
+          allow update: if ehNoivo(e)
+            || (familiaAtiva(e, token) && dentroDoPrazo(e) && alteracaoValida());
+          allow delete: if ehNoivo(e); // só ao substituir a importação
+        }
+
+        // Reserva: nasce junto da vaga (mesmo lote). Só o noivo altera `pago` ou apaga.
+        match /reservas/{id} {
+          allow get, list: if familiaAtiva(e, token) || ehNoivo(e);
+          allow create: if ehNoivo(e) || (familiaAtiva(e, token) && reservaValida(e, token, id));
+          allow update: if ehNoivo(e)
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pago'])
+            && request.resource.data.pago is bool;
+          allow delete: if ehNoivo(e);
+        }
       }
-    }
 
-    // Consulta por todas as famílias (painel): só a equipe, sem condição de convidado.
-    match /{path=**}/pessoas/{codigo} {
-      allow read: if equipe();
-    }
+      match /privado/{codigoFamilia} {
+        allow read, write: if ehNoivo(e);
+      }
 
-    match /privado/{codigoFamilia} {
-      allow read, write: if ehNoivo();
-    }
+      // Ingresso: a portaria só aumenta `entraram` (e grava `primeiraEntrada` uma vez). O limite pelo
+      // total confirmado é garantido pela transação do app (as regras não conseguem contar pessoas).
+      match /ingressos/{ingressoId} {
+        allow read: if equipe(e);
+        allow create: if ehNoivo(e);
+        allow update: if ehNoivo(e) || (ehPortaria(e) && entradaValida());
+        allow delete: if ehNoivo(e); // só ao substituir a importação
+      }
 
-    // Ingresso: a portaria só aumenta `entraram` (e grava `primeiraEntrada` uma vez). O limite pelo
-    // total confirmado é garantido pela transação do app (as regras não conseguem contar pessoas).
-    match /ingressos/{ingressoId} {
-      allow read: if equipe();
-      allow create: if ehNoivo();
-      allow update: if ehNoivo() || (ehPortaria() && entradaValida());
-      allow delete: if ehNoivo(); // só ao substituir a importação
-    }
-
-    match /presentes/{id} {
-      allow read: if true;
-      allow create, update: if ehNoivo() && presenteValido();
-      allow delete: if false; // presente não é apagado, só desativado
-
-      // Vagas: legíveis por todos (só mostram que está ocupada e o código da família).
-      match /vagas/{n} {
+      match /presentes/{id} {
         allow read: if true;
-        allow create: if request.resource.data.keys().hasOnly(['ocupada', 'familia'])
-          && request.resource.data.ocupada == true
-          && request.resource.data.familia is string
-          && presenteAberto(id)
-          && nCanonico(id, n)
-          && exists(/databases/$(database)/documents/privado/$(request.resource.data.familia))
-          && reservaCasa(get(/databases/$(database)/documents/privado/$(request.resource.data.familia)).data.token, id, n);
-        allow update: if false; // vaga ocupada nunca é regravada
-        allow delete: if ehNoivo(); // liberar
+        allow create, update: if ehNoivo(e) && presenteValido();
+        allow delete: if false; // presente não é apagado, só desativado
+
+        // Vagas: legíveis por todos (só mostram que está ocupada e o código da família).
+        match /vagas/{n} {
+          allow read: if true;
+          allow create: if ehNoivo(e) && request.resource.data.eventoId == e // migração e correções do noivo
+            || request.resource.data.keys().hasOnly(['ocupada', 'familia', 'eventoId'])
+            && request.resource.data.ocupada == true
+            && request.resource.data.familia is string
+            && request.resource.data.eventoId == e
+            && presenteAberto(e, id)
+            && nCanonico(e, id, n)
+            && exists(/databases/$(database)/documents/eventos/$(e)/privado/$(request.resource.data.familia))
+            && reservaCasa(e, get(/databases/$(database)/documents/eventos/$(e)/privado/$(request.resource.data.familia)).data.token, id, n);
+          allow update: if false; // vaga ocupada nunca é regravada
+          allow delete: if ehNoivo(e); // liberar
+        }
       }
     }
 
+    // ---------- consultas entre eventos (filtradas por eventoId no app) ----------
+    // Consulta por todas as pessoas (painel): só a equipe do evento do documento.
+    match /{path=**}/pessoas/{codigo} {
+      allow read: if equipe(resource.data.eventoId);
+    }
+    // Painel dos noivos: todas as reservas do evento.
+    match /{path=**}/reservas/{id} {
+      allow read: if ehNoivo(resource.data.eventoId);
+    }
     // Uma consulta só para todas as vagas (a lista de presentes mostra quantas restam).
     match /{path=**}/vagas/{n} {
       allow read: if true;
     }
-
-    // Painel dos noivos: todas as reservas.
-    match /{path=**}/reservas/{id} {
-      allow read: if ehNoivo();
+    // Eventos de quem entra: consulta de acessos pelo próprio e-mail.
+    match /{path=**}/acessos/{id} {
+      allow list: if logadoGoogle() && resource.data.email == emailLogado();
     }
 
+    // ---------- legado: dados do casamento antes dos eventos ----------
+    // Só leitura, para a tela "Migrar casamento" copiar tudo para eventos/casamento.
+    // Remover quando a migração estiver feita e conferida.
+    match /familias/{token} {
+      allow read: if autorizadoNoivo();
+      match /pessoas/{codigo} { allow read: if autorizadoNoivo(); }
+      match /reservas/{id} { allow read: if autorizadoNoivo(); }
+    }
+    match /privado/{codigoFamilia} { allow read: if autorizadoNoivo(); }
+    match /ingressos/{ingressoId} { allow read: if autorizadoNoivo(); }
+    match /config/publico { allow read: if true; }
+    match /presentes/{id} {
+      allow read: if true;
+      match /vagas/{n} { allow read: if true; }
+    }
     match /autorizados/{email} {
-      allow get: if ehNoivo()
-        || (logadoGoogle() && request.auth.token.email.lower() == email);
-      allow list: if ehNoivo();
-      allow create, update: if ehNoivo()
-        && request.resource.data.keys().hasOnly(['papel'])
-        && request.resource.data.papel in ['noivo', 'portaria'];
-      allow delete: if ehNoivo();
+      allow get: if autorizadoNoivo()
+        || (logadoGoogle() && emailLogado() == email);
+      allow list: if autorizadoNoivo();
     }
   }
 }

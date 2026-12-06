@@ -5,6 +5,8 @@ const sessao = vi.hoisted(() => ({ atual: { estado: 'logado', email: 'n@t.com', 
 const cfg = vi.hoisted(() => ({ valor: undefined as unknown }))
 
 vi.mock('../../src/data/auth', () => ({ usarSessao: () => sessao.atual, entrarComGoogle: vi.fn(), sair: vi.fn() }))
+vi.mock('../../src/data/eventos', () => ({ listarMeusEventos: async () => [], evento: async () => null, criarEvento: vi.fn(), salvarCabecalhoEvento: vi.fn(), TIPOS_EVENTO: [] }))
+vi.mock('../../src/data/migracao', () => ({ migrarCasamento: vi.fn() }))
 vi.mock('../../src/data/convidado', () => ({
   ouvirConfigPublica: (cb: (c: unknown) => void) => { cb(cfg.valor); return () => {} },
   ouvirConvidado: () => () => {},

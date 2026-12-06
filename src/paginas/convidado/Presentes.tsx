@@ -4,7 +4,7 @@ import { ouvirConfigPublica } from '../../data/convidado'
 import { ouvirPresentes, ouvirReservasDaFamilia, reservar, type PresenteComVagas, type ReservaLida } from '../../data/presentes'
 import { FalhaSalvar } from '../../domain/erros'
 import { normalizarNome } from '../../domain/nome'
-import { tokenValido } from '../../domain/token'
+import { eventoDoToken, tokenValido } from '../../domain/token'
 import type { ConfigPublica } from '../../domain/tipos'
 import CartaoPresente from './CartaoPresente'
 
@@ -22,9 +22,9 @@ export default function Presentes() {
   const [ocupado, setOcupado] = useState(false)
   const [copiado, setCopiado] = useState(false)
 
-  useEffect(() => (valido ? ouvirPresentes({ todos: false }, setPresentes, () => setErro('Não foi possível carregar os presentes.')) : undefined), [valido])
+  useEffect(() => (valido ? ouvirPresentes({ todos: false, evento: eventoDoToken(token) }, setPresentes, () => setErro('Não foi possível carregar os presentes.')) : undefined), [valido, token])
   useEffect(() => (valido ? ouvirReservasDaFamilia(token, setReservas, () => setReservas([])) : undefined), [token, valido])
-  useEffect(() => (valido ? ouvirConfigPublica(setConfig, () => setConfig(null)) : undefined), [valido])
+  useEffect(() => (valido ? ouvirConfigPublica(setConfig, () => setConfig(null), eventoDoToken(token)) : undefined), [valido, token])
 
   if (!valido) {
     return (
