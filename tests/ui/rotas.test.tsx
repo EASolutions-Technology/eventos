@@ -45,9 +45,9 @@ vi.mock('../../src/paginas/painel/PresentesAdmin', async () => {
   const { createElement } = await import('react')
   return { default: () => createElement('h1', null, 'stub PresentesAdmin') }
 })
-vi.mock('../../src/paginas/painel/Importar', async () => {
+vi.mock('../../src/paginas/painel/CadastroFamilia', async () => {
   const { createElement } = await import('react')
-  return { default: () => createElement('h1', null, 'stub Importar') }
+  return { default: () => createElement('h1', null, 'stub CadastroFamilia') }
 })
 vi.mock('../../src/paginas/painel/Evento', async () => {
   const { createElement } = await import('react')
@@ -80,7 +80,7 @@ describe('rotas', () => {
     ['#/painel/convidados', 'stub Convidados'],
     ['#/painel/aprovacoes', 'stub Aprovacoes'],
     ['#/painel/presentes', 'stub PresentesAdmin'],
-    ['#/painel/importar', 'stub Importar'],
+    ['#/painel/convidados/nova', 'stub CadastroFamilia'],
     ['#/painel/evento', 'stub Evento'],
   ])('%s (noivo) abre a tela do painel', async (hash, titulo) => {
     ir(hash)

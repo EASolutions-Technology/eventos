@@ -1,28 +1,8 @@
 import { useEffect, useState } from 'react'
 import { lerEvento, salvarEvento } from '../../data/config'
 import { validarEvento } from '../../domain/evento'
-import { reduzirFoto } from '../../domain/foto'
+import { lerFoto } from './lerFoto'
 import Acesso from './Acesso'
-
-/** Desenha a foto num canvas e devolve a dataURL JPEG. */
-async function foto(file: File): Promise<string> {
-  let img: ImageBitmap
-  try {
-    img = await createImageBitmap(file, { imageOrientation: 'from-image' })
-  } catch {
-    throw new Error('Formato não suportado. Use JPG ou PNG.')
-  }
-  return reduzirFoto(img.width, async (largura, qualidade) => {
-    const c = document.createElement('canvas')
-    c.width = largura
-    c.height = Math.round((img.height * largura) / img.width)
-    const ctx = c.getContext('2d')!
-    ctx.fillStyle = '#fff'
-    ctx.fillRect(0, 0, c.width, c.height)
-    ctx.drawImage(img, 0, 0, c.width, c.height)
-    return c.toDataURL('image/jpeg', qualidade)
-  })
-}
 
 // "2028-10-20T18:00" no horário de Brasília (sem horário de verão desde 2019).
 const paraInput = (d: Date | null) =>
@@ -62,7 +42,7 @@ function Formulario() {
   async function escolherFoto(f: File | undefined) {
     if (!f) return
     try {
-      setFoto(await foto(f))
+      setFoto(await lerFoto(f))
       setMsg('')
     } catch (e) {
       setMsg(e instanceof Error ? e.message : 'Não foi possível usar essa foto.')

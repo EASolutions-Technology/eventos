@@ -4,11 +4,11 @@ import { sair } from '../../data/auth'
 import { usarEventoAtual } from '../../data/escopo'
 import EscolhaEvento from '../EscolhaEvento'
 import Aprovacoes from './Aprovacoes'
+import CadastroFamilia from './CadastroFamilia'
 import Convidados from './Convidados'
 import Acesso, { usarEmailLogado } from './Acesso'
 import Evento from './Evento'
 import Eventos from './Eventos'
-import Importar from './Importar'
 import Presenca from './Presenca'
 import PresentesAdmin from './PresentesAdmin'
 
@@ -23,7 +23,6 @@ const MENU: { para: string; rotulo: string; icone: ReactNode }[] = [
   { para: 'convidados', rotulo: 'Convidados', icone: <Icone d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M9 7a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" /> },
   { para: 'aprovacoes', rotulo: 'Aprovações', icone: <Icone d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M8.5 7a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM20 8v6M23 11h-6" /> },
   { para: 'presentes', rotulo: 'Presentes', icone: <Icone d="M20 12v10H4V12M2 7h20v5H2zM12 22V7M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7zM12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z" /> },
-  { para: 'importar', rotulo: 'Importar', icone: <Icone d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12" /> },
   { para: 'eventos', rotulo: 'Eventos', icone: <Icone d="M12 5v14M5 12h14" /> },
   { para: 'evento', rotulo: 'Evento', icone: <Icone d="M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z" /> },
 ]
@@ -78,9 +77,10 @@ function PainelAberto() {
           <Routes>
             <Route path="presenca" element={<Presenca />} />
             <Route path="convidados" element={<Convidados />} />
+            <Route path="convidados/nova" element={<CadastroFamilia />} />
+            <Route path="convidados/:token" element={<CadastroFamilia />} />
             <Route path="aprovacoes" element={<Aprovacoes />} />
             <Route path="presentes" element={<PresentesAdmin />} />
-            <Route path="importar" element={<Importar />} />
             <Route path="eventos" element={<Eventos />} />
             <Route path="evento" element={<Evento />} />
             <Route path="*" element={<Navigate to="/painel/presenca" replace />} />

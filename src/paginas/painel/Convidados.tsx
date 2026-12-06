@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { ouvirFamilias, trocarLink } from '../../data/familias'
 import { formatarIdade } from '../../domain/idade'
 import { filtrarLista, type ItemLista } from '../../domain/lista'
@@ -72,6 +73,7 @@ function Cartao({ item }: { item: ItemLista }) {
         <ul className="convidados__membros" aria-label={`Integrantes de ${item.nome}`}>
           {item.pessoas.map((p) => (
             <li key={p.codigo} className="convidados__membro">
+              {p.foto && <img className="convidados__foto" src={p.foto} alt="" />}
               <span>
                 <strong className="convidados__membro-nome">
                   {p.nome}
@@ -92,6 +94,7 @@ function Cartao({ item }: { item: ItemLista }) {
           <a className="botao" href={linkWhatsApp(item.telefone, montarMensagem(item.nome, link))} target="_blank" rel="noopener noreferrer">
             Enviar por WhatsApp
           </a>
+          <Link className="botao--secundario" to={`/painel/convidados/${item.token}`}>Editar</Link>
           <button type="button" className="botao--secundario" onClick={async () => { await navigator.clipboard?.writeText(link); setCopiado(true) }}>
             {copiado ? 'Link copiado' : 'Copiar link'}
           </button>
@@ -157,11 +160,14 @@ function Lista() {
           <p className="eyebrow">Envio de convites · Agrupado por família</p>
           <h1>Convidados</h1>
         </div>
-        {itens && (
-          <p className="convidados__resumo">
-            {visiveis.length} de {itens.length} famílias · {totalPessoasVisiveis} {totalPessoasVisiveis === 1 ? 'pessoa' : 'pessoas'}
-          </p>
-        )}
+        <div className="painel__cabecalho-acoes">
+          {itens && (
+            <p className="convidados__resumo">
+              {visiveis.length} de {itens.length} famílias · {totalPessoasVisiveis} {totalPessoasVisiveis === 1 ? 'pessoa' : 'pessoas'}
+            </p>
+          )}
+          <Link className="botao" to="/painel/convidados/nova">Novo convidado</Link>
+        </div>
       </div>
 
       <Filtros rotulo="Filtros de convidados" ativos={[busca.trim() !== '', grupo !== 'todos', status !== 'todos', composicao !== 'todos'].filter(Boolean).length}>

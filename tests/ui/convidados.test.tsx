@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { MemoryRouter } from 'react-router-dom'
 import { montarLista } from '../../src/domain/lista'
 
 const sessao = vi.hoisted(() => ({ atual: { estado: 'logado', email: 'noivo@teste.com', papel: 'noivo' } as any }))
@@ -36,18 +37,18 @@ beforeEach(() => {
 
 describe('Convidados', () => {
   it('lista em ordem alfabética: Érico entre Edu e Fábio', () => {
-    render(<Convidados />)
+    render(<MemoryRouter><Convidados /></MemoryRouter>)
     const nomes = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)
     expect(nomes).toEqual(['Edu', 'Érico', 'Fábio'])
   })
   it('busca ignora acentos', () => {
-    render(<Convidados />)
+    render(<MemoryRouter><Convidados /></MemoryRouter>)
     fireEvent.click(screen.getByRole('button', { name: /^Filtros/ }))
     fireEvent.change(screen.getByLabelText('Buscar'), { target: { value: 'erico' } })
     expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['Érico'])
   })
   it('filtros começam recolhidos; recolher de novo mantém o filtro e mostra quantos estão ativos', () => {
-    render(<Convidados />)
+    render(<MemoryRouter><Convidados /></MemoryRouter>)
     const alternar = screen.getByRole('button', { name: /^Filtros/ })
     expect(alternar).toHaveAttribute('aria-expanded', 'false')
     expect(screen.queryByLabelText('Buscar')).toBeNull()
@@ -60,24 +61,24 @@ describe('Convidados', () => {
     expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['Érico'])
   })
   it('WhatsApp com telefone vai para o número; sem telefone abre sem destinatário', () => {
-    render(<Convidados />)
+    render(<MemoryRouter><Convidados /></MemoryRouter>)
     const botoes = screen.getAllByRole('link', { name: /WhatsApp/ })
     const hrefs = botoes.map((b) => b.getAttribute('href'))
     expect(hrefs.some((h) => h!.startsWith('https://wa.me/5514999990000?text='))).toBe(true)
     expect(hrefs.some((h) => h!.startsWith('https://wa.me/?text='))).toBe(true)
   })
   it('mostra a idade das crianças da família', () => {
-    render(<Convidados />)
+    render(<MemoryRouter><Convidados /></MemoryRouter>)
     expect(screen.getByText(/Duda \(5 anos\)/)).toBeInTheDocument()
   })
   it('o telefone não aparece escrito na tela', () => {
-    render(<Convidados />)
+    render(<MemoryRouter><Convidados /></MemoryRouter>)
     expect(document.body.textContent).not.toMatch(/99999/)
   })
   it('trocar link pede confirmação, chama trocarLink e mostra o novo link', async () => {
     trocar.mockResolvedValue('N'.repeat(32))
     vi.spyOn(window, 'confirm').mockReturnValue(true)
-    render(<Convidados />)
+    render(<MemoryRouter><Convidados /></MemoryRouter>)
     const cartao = screen.getByRole('heading', { name: 'Edu' }).closest('li')!
     fireEvent.click(within(cartao).getByRole('button', { name: 'Trocar link' }))
     await waitFor(() => expect(trocar).toHaveBeenCalledWith(TOK(3)))
@@ -86,24 +87,24 @@ describe('Convidados', () => {
   it('falha ao trocar mostra mensagem', async () => {
     trocar.mockRejectedValue(new Error('x'))
     vi.spyOn(window, 'confirm').mockReturnValue(true)
-    render(<Convidados />)
+    render(<MemoryRouter><Convidados /></MemoryRouter>)
     fireEvent.click(screen.getAllByRole('button', { name: 'Trocar link' })[0])
     expect(await screen.findByRole('alert')).toHaveTextContent(/Não foi possível trocar/)
   })
   it('usuário Google não autorizado vê "Acesso não autorizado"', () => {
     sessao.atual = { estado: 'logado', email: 'intruso@teste.com', papel: null }
-    render(<Convidados />)
+    render(<MemoryRouter><Convidados /></MemoryRouter>)
     expect(screen.getByText('Acesso não autorizado')).toBeInTheDocument()
     expect(screen.queryByLabelText('Buscar')).toBeNull()
   })
   it('portaria não vê a lista de convidados', () => {
     sessao.atual = { estado: 'logado', email: 'porta@teste.com', papel: 'portaria' }
-    render(<Convidados />)
+    render(<MemoryRouter><Convidados /></MemoryRouter>)
     expect(screen.getByText('Acesso não autorizado')).toBeInTheDocument()
   })
   it('sem login mostra o botão de entrar', () => {
     sessao.atual = { estado: 'deslogado' }
-    render(<Convidados />)
+    render(<MemoryRouter><Convidados /></MemoryRouter>)
     expect(screen.getByRole('button', { name: 'Entrar com Google' })).toBeInTheDocument()
   })
 })

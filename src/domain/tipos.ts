@@ -42,8 +42,9 @@ export interface Pessoa {
   presenca: Presenca
   situacao: Situacao
   removida: boolean
-  origem: 'planilha' | 'portal'
+  origem: 'planilha' | 'portal' | 'painel'
   movidaPara?: string // código da família para onde a pessoa foi (importação)
+  foto?: string // dataURL JPEG reduzida (até ~300 KB), gravada no próprio documento
 }
 
 export interface Presente {
