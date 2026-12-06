@@ -224,3 +224,40 @@ def test_segunda_execucao_com_layout_deslocado_nao_muda_nada(tmp_path):
     a = [(c.coordinate, c.value) for l in load_workbook(sai)["Convidados"].iter_rows() for c in l]
     b = [(c.coordinate, c.value) for l in load_workbook(sai2)["Convidados"].iter_rows() for c in l]
     assert a == b
+
+
+def _injetar_validacao_x14(caminho):
+    """Simula as listas suspensas "estendidas" do Excel (referência a outra aba), que o openpyxl descarta."""
+    import zipfile
+    import shutil
+
+    tmp = str(caminho) + ".tmp"
+    with zipfile.ZipFile(caminho) as zin, zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as zout:
+        for item in zin.infolist():
+            dados = zin.read(item.filename)
+            if item.filename == "xl/worksheets/sheet1.xml":
+                x = dados.decode("utf8")
+                ext = (
+                    '<extLst><ext uri="{CCE6A557-97BC-4b89-ADB6-D9C93CAAB3DF}" '
+                    'xmlns:x14="http://schemas.microsoft.com/office/spreadsheetml/2009/9/main">'
+                    '<x14:dataValidations xmlns:xm="http://schemas.microsoft.com/office/excel/2006/main" count="1">'
+                    '<x14:dataValidation type="list" allowBlank="1"><x14:formula1><xm:f>Mesas!$A$13:$A$92</xm:f></x14:formula1>'
+                    "<xm:sqref>C5:C404</xm:sqref></x14:dataValidation></x14:dataValidations></ext></extLst>"
+                )
+                x = x.replace("</worksheet>", ext + "</worksheet>")
+                dados = x.encode("utf8")
+            zout.writestr(item, dados)
+    shutil.move(tmp, caminho)
+
+
+def test_listas_suspensas_estendidas_sao_preservadas(tmp_path):
+    ent, sai = tmp_path / "e.xlsx", tmp_path / "s.xlsx"
+    _planilha(ent)
+    wb = load_workbook(ent)
+    wb.create_sheet("Mesas")
+    wb.save(ent)
+    _injetar_validacao_x14(ent)
+    preparar(str(ent), str(sai))
+    ws = load_workbook(sai)["Convidados"]
+    listas = [(dv.formula1, str(dv.sqref)) for dv in ws.data_validations.dataValidation if dv.type == "list"]
+    assert ("Mesas!$A$13:$A$92", "C5:C404") in listas

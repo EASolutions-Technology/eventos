@@ -6,8 +6,10 @@ Nunca altera células já preenchidas. Grava em um arquivo novo.
 import re
 import sys
 import unicodedata
+import zipfile
 
 from openpyxl import load_workbook
+from openpyxl.worksheet.datavalidation import DataValidation
 
 PRIMEIRA, ULTIMA = 5, 404
 COL_NOME, COL_FAMILIA = 1, 3
@@ -40,6 +42,41 @@ def _maior(ws, col, prefixo):
         if m:
             maior = max(maior, int(m.group(1)))
     return maior
+
+
+def _validacoes_estendidas(caminho):
+    """Listas suspensas "estendidas" do Excel (x14), usadas quando a lista vem de outra aba.
+
+    O openpyxl as descarta ao salvar. Devolve {nome da aba: [(tipo, formula, intervalo, permite_vazio)]}
+    para serem recriadas como listas comuns, que o Excel também aceita.
+    """
+    resultado = {}
+    with zipfile.ZipFile(caminho) as z:
+        wbx = z.read("xl/workbook.xml").decode("utf8", "ignore")
+        rels = z.read("xl/_rels/workbook.xml.rels").decode("utf8", "ignore")
+        for tag in re.findall(r"<sheet\b[^>]*>", wbx):
+            nome = re.search(r'name="([^"]+)"', tag)
+            rid = re.search(r'r:id="([^"]+)"', tag)
+            if not nome or not rid:
+                continue
+            alvo = re.search(r'<Relationship\b[^>]*Id="%s"[^>]*>' % re.escape(rid.group(1)), rels)
+            destino = re.search(r'Target="([^"]+)"', alvo.group(0)) if alvo else None
+            if not destino:
+                continue
+            caminho_xml = "xl/" + destino.group(1).lstrip("/").replace("xl/", "", 1)
+            if caminho_xml not in z.namelist():
+                continue
+            xml = z.read(caminho_xml).decode("utf8", "ignore")
+            itens = []
+            for bloco in re.findall(r"<x14:dataValidation\b.*?</x14:dataValidation>", xml, re.S):
+                tipo = re.search(r'type="([^"]+)"', bloco)
+                formula = re.search(r"<xm:f>(.*?)</xm:f>", bloco, re.S)
+                intervalo = re.search(r"<xm:sqref>(.*?)</xm:sqref>", bloco, re.S)
+                if tipo and formula and intervalo:
+                    itens.append((tipo.group(1), formula.group(1), intervalo.group(1), 'allowBlank="1"' in bloco))
+            if itens:
+                resultado[nome.group(1).replace("&amp;", "&")] = itens
+    return resultado
 
 
 def _norm(v):
@@ -148,6 +185,14 @@ def preparar(caminho_entrada: str, caminho_saida: str) -> dict:
             if (not _vazio(ro.cell(r, 1).value) or not _vazio(ro.cell(r, 2).value)) \
                     and _vazio(ro.cell(r, 5).value):
                 ro.cell(r, 5, "Não")
+
+    for aba, itens in _validacoes_estendidas(caminho_entrada).items():
+        if aba not in wb.sheetnames:
+            continue
+        for tipo, formula, intervalo, vazio in itens:
+            dv = DataValidation(type=tipo, formula1=formula, allow_blank=vazio)
+            dv.add(intervalo)
+            wb[aba].add_data_validation(dv)
 
     wb.save(caminho_saida)
     resultado = {"codigos_criados": codigos_criados, "familias_criadas": familias_criadas}
