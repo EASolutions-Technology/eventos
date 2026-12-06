@@ -1,6 +1,7 @@
 import { HashRouter, Route, Routes } from 'react-router-dom'
 import Confirmacao from './paginas/convidado/Confirmacao'
 import Inicio from './paginas/convidado/Inicio'
+import Painel from './paginas/painel/Painel'
 import type { ConfigPublica } from './domain/tipos'
 
 // Dados de exemplo até a Tarefa 5 ligar o Firestore. Nada real aqui.
@@ -17,6 +18,7 @@ export default function App() {
     <HashRouter>
       <Routes>
         <Route path="/c/:token" element={<Confirmacao />} />
+        <Route path="/painel/*" element={<Painel />} />
         <Route path="*" element={<Inicio config={configExemplo} />} />
       </Routes>
     </HashRouter>

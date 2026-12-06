@@ -133,3 +133,9 @@ button:disabled { opacity: 0.55; cursor: progress; }
 .presenca__totais p { margin: 0; font-variant-numeric: tabular-nums; }
 .presenca__pessoas { list-style: none; margin: 0.5rem 0 0; padding: 0; display: grid; gap: 0.6rem; }
 .presenca__pessoa { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.5rem; }
+
+/* ---------- Menu do painel ---------- */
+.painel__menu { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; max-width: 46rem; margin: 0 auto; padding: 1rem 1.25rem 0; border-bottom: 1px solid var(--linha); }
+.painel__menu a { padding: 0.6rem 0; min-height: 44px; color: var(--tinta-suave); text-decoration: none; border-bottom: 3px solid transparent; }
+.painel__menu a.active { color: var(--tinta); border-bottom-color: var(--destaque); font-weight: 600; }
+.evento > button { justify-self: start; }

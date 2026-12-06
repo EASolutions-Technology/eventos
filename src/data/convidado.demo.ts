@@ -6,7 +6,7 @@ import { novoCodigoPessoa } from '../domain/token'
 import type { ConfigPublica, Pessoa, Tipo } from '../domain/tipos'
 import type { EstadoFamilia } from './convidado.firebase'
 
-const TOKEN_DEMO = 'DEMODEMODEMODEMODEMODEMODEMODEMO'
+export const TOKEN_DEMO = 'DEMODEMODEMODEMODEMODEMODEMODEMO'
 const base = { situacao: 'aprovada', removida: false, origem: 'planilha', presenca: 'aguardando' } as const
 let pessoas: Pessoa[] = [
   { ...base, codigo: 'C0001', nome: 'Ana Exemplo', tipo: 'adulto' },
@@ -14,6 +14,16 @@ let pessoas: Pessoa[] = [
   { ...base, codigo: 'C0003', nome: 'Carla Exemplo', tipo: 'crianca', idade: 6, idadeNaPlanilha: 6 },
   { ...base, codigo: 'C0004', nome: 'Davi Exemplo', tipo: 'crianca' },
 ]
+/** Para o painel de demonstração enxergar as respostas dos convidados. */
+export const pessoasDemo = (): Pessoa[] => pessoas
+export const inscreverDemo = (f: () => void): (() => void) => {
+  ouvintes.add(f)
+  return () => ouvintes.delete(f)
+}
+export const mudarPessoaDemo = (codigo: string, campos: Partial<Pessoa>) => {
+  pessoas = pessoas.map((p) => (p.codigo === codigo ? { ...p, ...campos } : p))
+  avisar()
+}
 const ouvintes = new Set<() => void>()
 const avisar = () => ouvintes.forEach((f) => f())
 const espera = () => new Promise((r) => setTimeout(r, 250))
