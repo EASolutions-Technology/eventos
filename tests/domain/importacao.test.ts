@@ -1,0 +1,351 @@
+import { beforeEach, describe, expect, it } from 'vitest'
+import {
+  dividirEmLotes,
+  planejarImportacao,
+  type EstadoAtual,
+  type LinhaPlanilha,
+} from '../../src/domain/importacao'
+import { Banco } from './simulador'
+
+// Só dados inventados.
+const linha = (n: number, codigo: string, fam: string, nome: string, extra: Partial<LinhaPlanilha> = {}): LinhaPlanilha => ({
+  linha: n,
+  codigo,
+  codigoFamilia: fam,
+  nome,
+  adultos: 1,
+  criancas: 0,
+  ...extra,
+})
+
+const vazio = (): EstadoAtual => ({ familias: [], privado: {}, ingressos: {}, config: null })
+
+let seq = 0
+const gerar = () => `tok${String(++seq).padStart(29, '0')}`
+beforeEach(() => {
+  seq = 0
+})
+
+const evento = {
+  dataCivil: '2028-10-21',
+  igrejaData: '2028-10-28T11:00:00-03:00',
+  festaHora: '12:00',
+  roteiro: [{ hora: '11:00', texto: 'Cerimônia' }],
+}
+
+const base = [
+  linha(5, 'C0001', 'F001', 'Ana Teste', { familia: 'Família Silva', telefone: '11900000001', convidadoDe: 'Alisson', mesa: 'Mesa 1' }),
+  linha(6, 'C0002', 'F001', 'Bruno Teste', { familia: 'Família Silva', telefone: '11900000001', mesa: 'Mesa 1' }),
+  linha(7, 'C0003', 'F002', 'Carla Teste', { criancas: 1, adultos: 0 }),
+]
+
+/** Importa e grava num banco simulado; devolve o banco e o plano. */
+function importar(banco: Banco, linhas: LinhaPlanilha[], ev: any = evento) {
+  const plano = planejarImportacao(linhas, banco.paraEstado(), ev, gerar)
+  banco.aplicar(plano.operacoes)
+  return plano
+}
+
+describe('erros que bloqueiam', () => {
+  it('código repetido cita as duas linhas', () => {
+    const p = planejarImportacao([linha(5, 'C0001', 'F001', 'A'), linha(9, 'C0001', 'F002', 'B')], vazio(), undefined, gerar)
+    expect(p.erros.join(' ')).toMatch(/C0001.*5.*9/)
+    expect(p.operacoes).toEqual([])
+  })
+  it('linha com nome e sem código', () => {
+    const p = planejarImportacao([linha(8, '', 'F001', 'Sem Código')], vazio(), undefined, gerar)
+    expect(p.erros.join(' ')).toMatch(/Linha 8.*sem código/)
+  })
+  it('adultos + crianças diferente de 1', () => {
+    const p = planejarImportacao(
+      [linha(5, 'C0001', 'F001', 'A', { adultos: 1, criancas: 1 }), linha(6, 'C0002', 'F001', 'B', { adultos: 0, criancas: 0 })],
+      vazio(),
+      undefined,
+      gerar,
+    )
+    expect(p.erros.filter((e) => e.includes('cada linha deve ter uma pessoa'))).toHaveLength(2)
+  })
+  it('sem código de família e formatos inválidos', () => {
+    const p = planejarImportacao([linha(5, 'C0001', '', 'A'), linha(6, 'x1', 'F001', 'B'), linha(7, 'C0003', 'fam', 'C')], vazio(), undefined, gerar)
+    expect(p.erros.length).toBeGreaterThanOrEqual(3)
+  })
+  it('um código de família com dois grupos diferentes', () => {
+    const p = planejarImportacao(
+      [linha(5, 'C0001', 'F003', 'A', { familia: 'Silva' }), linha(6, 'C0002', 'F003', 'B', { familia: 'Souza' })],
+      vazio(),
+      undefined,
+      gerar,
+    )
+    expect(p.erros.join(' ')).toMatch(/F003/)
+  })
+  it('evento sem data do civil bloqueia', () => {
+    const p = planejarImportacao(base, vazio(), { ...evento, dataCivil: undefined }, gerar)
+    expect(p.erros.join(' ')).toMatch(/Portal/)
+  })
+  it('linhas totalmente vazias são ignoradas', () => {
+    const p = planejarImportacao([linha(5, 'C0001', 'F001', 'A'), linha(6, '', '', '')], vazio(), undefined, gerar)
+    expect(p.erros).toEqual([])
+  })
+  it('mensagens não vazam telefone nem mesa', () => {
+    const p = planejarImportacao(
+      [
+        linha(5, 'C0001', 'F001', 'A', { telefone: '11977776666', mesa: 'MesaSecreta', adultos: 3 }),
+        linha(6, 'C0002', 'F001', 'B', { telefone: '11955554444', mesa: 'OutraMesa' }),
+      ],
+      vazio(),
+      undefined,
+      gerar,
+    )
+    const tudo = [...p.erros, ...p.avisos].join('|')
+    expect(tudo).not.toMatch(/11977776666|11955554444|MesaSecreta|OutraMesa/)
+  })
+})
+
+describe('primeira importação', () => {
+  it('cria famílias, pessoas, privado, ingresso e evento', () => {
+    const b = new Banco()
+    const p = importar(b, base)
+    expect(p.erros).toEqual([])
+    expect(p.novas).toEqual(['C0001', 'C0002', 'C0003'])
+    expect(p.familiasNovas).toEqual(['F001', 'F002'])
+    const e = b.paraEstado()
+    const f1 = e.familias.find((f) => f.codigo === 'F001')!
+    expect(f1.ativa).toBe(true)
+    expect(f1.nome).toBe('Família Silva')
+    expect(f1.token).toMatch(/^tok/)
+    expect(f1.ingressoId).not.toBe(f1.token)
+    expect(f1.pessoas.map((x) => x.codigo).sort()).toEqual(['C0001', 'C0002'])
+    const c = e.familias.find((f) => f.codigo === 'F002')!.pessoas[0]
+    expect(c).toMatchObject({ tipo: 'crianca', presenca: 'aguardando', situacao: 'aprovada', removida: false, origem: 'planilha' })
+    expect(e.privado.F001).toEqual({ token: f1.token, telefone: '11900000001', convidadoDe: 'Alisson', mesa: 'Mesa 1' })
+    expect(e.ingressos[f1.ingressoId]).toMatchObject({ token: f1.token, nomeFamilia: 'Família Silva', mesa: 'Mesa 1', entraram: 0 })
+    expect(e.config).toMatchObject({ dataCivil: '2028-10-21', mensagem: '' })
+  })
+  it('família sem grupo usa o nome da pessoa', () => {
+    const b = new Banco()
+    importar(b, [linha(5, 'C0003', 'F002', 'Carla Teste')])
+    expect(b.paraEstado().familias[0].nome).toBe('Carla Teste')
+  })
+  it('família nova recebe token e ingressoId diferentes', () => {
+    const b = new Banco()
+    importar(b, base)
+    const [f1, f2] = b.paraEstado().familias
+    expect(new Set([f1.token, f1.ingressoId, f2.token, f2.ingressoId]).size).toBe(4)
+  })
+})
+
+describe('reimportação', () => {
+  it('o mesmo arquivo não muda nada', () => {
+    const b = new Banco()
+    importar(b, base)
+    const p = importar(b, base)
+    expect(p).toMatchObject({ erros: [], novas: [], alteradas: [], removidas: [], familiasNovas: [], operacoes: [], eventoAlterado: false })
+  })
+  it('espaços extras e células vazias não geram alterações', () => {
+    const b = new Banco()
+    importar(b, base)
+    const p = importar(b, base.map((l) => ({ ...l, telefone: l.telefone ?? undefined })))
+    expect(p.alteradas).toEqual([])
+  })
+  it('presença confirmada permanece após mudar nome e família na planilha', () => {
+    const b = new Banco()
+    importar(b, base)
+    const antes = b.paraEstado().familias.find((f) => f.codigo === 'F001')!
+    b.docs.set(`familias/${antes.token}/pessoas/C0001`, { ...b.docs.get(`familias/${antes.token}/pessoas/C0001`)!, presenca: 'confirmado' })
+    const novo = [
+      linha(5, 'C0001', 'F002', 'Ana T. Teste', { familia: 'Família Souza' }),
+      base[1],
+      base[2],
+    ]
+    const p = importar(b, novo)
+    expect(p.erros).toEqual([])
+    const e = b.paraEstado()
+    const f2 = e.familias.find((f) => f.codigo === 'F002')!
+    const ana = f2.pessoas.find((x) => x.codigo === 'C0001')!
+    expect(ana).toMatchObject({ presenca: 'confirmado', nome: 'Ana T. Teste', removida: false })
+    const velha = e.familias.find((f) => f.codigo === 'F001')!.pessoas.find((x) => x.codigo === 'C0001')!
+    expect(velha).toMatchObject({ removida: true, movidaPara: 'F002' })
+    expect(p.alteradas.find((a) => a.codigo === 'C0001')?.campos).toContain('familia')
+  })
+  it('mudar de família, voltar e mudar de novo preserva a presença', () => {
+    const b = new Banco()
+    importar(b, base)
+    const tok = (cod: string) => b.paraEstado().familias.find((f) => f.codigo === cod)!.token
+    b.docs.set(`familias/${tok('F001')}/pessoas/C0001`, { ...b.docs.get(`familias/${tok('F001')}/pessoas/C0001`)!, presenca: 'nao' })
+    const em = (fam: string) => [linha(5, 'C0001', fam, 'Ana Teste'), base[1], base[2]]
+    importar(b, em('F002'))
+    importar(b, em('F001'))
+    importar(b, em('F002'))
+    const e = b.paraEstado()
+    const ativas = e.familias.flatMap((f) => f.pessoas.filter((p) => p.codigo === 'C0001' && !p.removida))
+    expect(ativas).toHaveLength(1)
+    expect(ativas[0]).toMatchObject({ token: tok('F002'), presenca: 'nao' })
+    expect(importar(b, em('F002')).operacoes).toEqual([])
+  })
+  it('pessoa ausente vira removida, sem apagar nada', () => {
+    const b = new Banco()
+    importar(b, base)
+    const p = importar(b, [base[0], base[2]])
+    expect(p.removidas).toEqual(['C0002'])
+    const e = b.paraEstado()
+    const bruno = e.familias.flatMap((f) => f.pessoas).find((x) => x.codigo === 'C0002')!
+    expect(bruno.removida).toBe(true)
+    expect(bruno.nome).toBe('Bruno Teste')
+  })
+  it('pessoa removida que volta é reativada com a presença de antes', () => {
+    const b = new Banco()
+    importar(b, base)
+    const tok = b.paraEstado().familias.find((f) => f.codigo === 'F001')!.token
+    b.docs.set(`familias/${tok}/pessoas/C0002`, { ...b.docs.get(`familias/${tok}/pessoas/C0002`)!, presenca: 'confirmado' })
+    importar(b, [base[0], base[2]])
+    const p = importar(b, base)
+    expect(p.alteradas.find((a) => a.codigo === 'C0002')?.campos).toContain('removida')
+    expect(b.docs.get(`familias/${tok}/pessoas/C0002`)).toMatchObject({ removida: false, presenca: 'confirmado' })
+  })
+  it('nome corrigido no portal é mantido e gera aviso', () => {
+    const b = new Banco()
+    importar(b, [linha(5, 'C0001', 'F001', 'Carlos')])
+    const tok = b.paraEstado().familias[0].token
+    const ref = `familias/${tok}/pessoas/C0001`
+    b.docs.set(ref, { ...b.docs.get(ref)!, nome: 'Carlos Renato', nomeAnterior: 'Carlos' })
+    const p = importar(b, [linha(5, 'C0001', 'F001', 'Carlos')])
+    expect(p.avisos.join(' ')).toMatch(/C0001.*Carlos Renato/)
+    expect(b.docs.get(ref)).toMatchObject({ nome: 'Carlos Renato', nomeAnterior: 'Carlos', nomeNaPlanilha: 'Carlos' })
+    expect(p.operacoes).toEqual([])
+  })
+  it('nome mudado na planilha, sem correção no portal, atualiza o nome', () => {
+    const b = new Banco()
+    importar(b, [linha(5, 'C0001', 'F001', 'Carlos')])
+    const p = importar(b, [linha(5, 'C0001', 'F001', 'Carlos Alberto')])
+    expect(p.alteradas).toEqual([{ codigo: 'C0001', campos: ['nome'] }])
+    const tok = b.paraEstado().familias[0].token
+    expect(b.docs.get(`familias/${tok}/pessoas/C0001`)).toMatchObject({ nome: 'Carlos Alberto', nomeNaPlanilha: 'Carlos Alberto' })
+  })
+  it('pessoa adicionada pelo portal nunca vira removida nem é alterada', () => {
+    const b = new Banco()
+    importar(b, base)
+    const tok = b.paraEstado().familias.find((f) => f.codigo === 'F001')!.token
+    const ref = `familias/${tok}/pessoas/Pabcdefghijklmnopqrst`
+    b.docs.set(ref, { nome: 'Gui Teste', tipo: 'adulto', presenca: 'confirmado', situacao: 'pendente', removida: false, origem: 'portal' })
+    const p = importar(b, base)
+    expect(p.removidas).toEqual([])
+    expect(p.operacoes).toEqual([])
+    expect(b.docs.get(ref)).toMatchObject({ removida: false })
+  })
+  it('família mantém token e ingressoId; entraram e primeiraEntrada não são tocados', () => {
+    const b = new Banco()
+    importar(b, base)
+    const f = b.paraEstado().familias.find((x) => x.codigo === 'F001')!
+    b.docs.set(`ingressos/${f.ingressoId}`, { ...b.docs.get(`ingressos/${f.ingressoId}`)!, entraram: 3, primeiraEntrada: 'x' })
+    importar(b, [{ ...base[0], mesa: 'Mesa 9' }, { ...base[1], mesa: 'Mesa 9' }, base[2]])
+    const f2 = b.paraEstado().familias.find((x) => x.codigo === 'F001')!
+    expect(f2.token).toBe(f.token)
+    expect(f2.ingressoId).toBe(f.ingressoId)
+    expect(b.docs.get(`ingressos/${f.ingressoId}`)).toMatchObject({ entraram: 3, primeiraEntrada: 'x', mesa: 'Mesa 9' })
+  })
+  it('link trocado: família antiga inativa é ignorada', () => {
+    const b = new Banco()
+    importar(b, base)
+    const antiga = b.paraEstado().familias.find((f) => f.codigo === 'F001')!
+    b.docs.set(`familias/${antiga.token}`, { ...b.docs.get(`familias/${antiga.token}`)!, ativa: false })
+    b.docs.set('familias/tokNOVO', { codigo: 'F001', nome: 'Família Silva', ingressoId: antiga.ingressoId, ativa: true })
+    const p = importar(b, base)
+    expect(p.familiasNovas).toEqual([])
+    expect(p.erros).toEqual([])
+  })
+  it('duas famílias ativas com o mesmo código dão erro', () => {
+    const b = new Banco()
+    importar(b, base)
+    b.docs.set('familias/tokDUP', { codigo: 'F001', nome: 'x', ingressoId: 'i', ativa: true })
+    const p = planejarImportacao(base, b.paraEstado(), evento, gerar)
+    expect(p.erros.join(' ')).toMatch(/F001/)
+  })
+})
+
+describe('link trocado e mudança de família', () => {
+  it('prefere a cópia da família ativa, não a da família desativada', () => {
+    const b = new Banco()
+    importar(b, base)
+    const velha = b.paraEstado().familias.find((f) => f.codigo === 'F001')!
+    // trocarLink: nova pasta ativa com as respostas atuais; a antiga fica inativa, mas com cópia desatualizada
+    b.docs.set(`familias/${velha.token}`, { ...b.docs.get(`familias/${velha.token}`)!, ativa: false })
+    b.docs.set('familias/tokNOVO', { codigo: 'F001', nome: 'Família Silva', ingressoId: velha.ingressoId, ativa: true })
+    const antiga = b.docs.get(`familias/${velha.token}/pessoas/C0001`)!
+    b.docs.set(`familias/${velha.token}/pessoas/C0001`, { ...antiga, presenca: 'confirmado' })
+    b.docs.set('familias/tokNOVO/pessoas/C0001', { ...antiga, presenca: 'nao' })
+    b.docs.set('familias/tokNOVO/pessoas/C0002', { ...b.docs.get(`familias/${velha.token}/pessoas/C0002`)! })
+    importar(b, [linha(5, 'C0001', 'F002', 'Ana Teste'), base[1], base[2]])
+    const f2 = b.paraEstado().familias.find((f) => f.codigo === 'F002')!
+    expect(f2.pessoas.find((p) => p.codigo === 'C0001')).toMatchObject({ presenca: 'nao', removida: false })
+  })
+})
+
+describe('evento', () => {
+  it('não sobrescreve mensagem, foto, Pix nem dataLimite', () => {
+    const b = new Banco()
+    importar(b, base)
+    b.docs.set('config/publico', { ...b.docs.get('config/publico')!, mensagem: 'Oi', pixChave: 'k', pixNome: 'n', fotoDataUrl: 'f', dataLimite: 'dl' })
+    const p = importar(b, base, { ...evento, igrejaNome: 'Igreja Teste' })
+    expect(p.eventoAlterado).toBe(true)
+    expect(b.docs.get('config/publico')).toMatchObject({ mensagem: 'Oi', pixChave: 'k', pixNome: 'n', fotoDataUrl: 'f', dataLimite: 'dl', igrejaNome: 'Igreja Teste' })
+  })
+  it('campo opcional apagado na planilha é removido do portal', () => {
+    const b = new Banco()
+    importar(b, base, { ...evento, igrejaNome: 'Igreja Teste' })
+    importar(b, base, evento)
+    expect(b.docs.get('config/publico')).not.toHaveProperty('igrejaNome')
+  })
+})
+
+describe('privado e telefones', () => {
+  it('telefone e mesa nunca vão para familias nem pessoas', () => {
+    const b = new Banco()
+    importar(b, base)
+    for (const [caminho, d] of b.docs) {
+      if (caminho.startsWith('familias/')) {
+        const json = JSON.stringify(d)
+        expect(json).not.toMatch(/11900000001|Mesa 1|Alisson/)
+      }
+    }
+  })
+  it('telefones divergentes na família geram aviso sem o número', () => {
+    const p = planejarImportacao(
+      [linha(5, 'C0001', 'F001', 'A', { telefone: '11911110000' }), linha(6, 'C0002', 'F001', 'B', { telefone: '11922220000' })],
+      vazio(),
+      undefined,
+      gerar,
+    )
+    expect(p.avisos.join(' ')).toMatch(/F001/)
+    expect(p.avisos.join(' ')).not.toMatch(/1191111|1192222/)
+  })
+})
+
+describe('falha parcial', () => {
+  it('refazer o plano depois de gravar só parte completa o restante', () => {
+    const completo = new Banco()
+    importar(completo, base)
+    seq = 0
+
+    const plano = planejarImportacao(base, vazio(), evento, gerar)
+    for (const corte of [1, 3, 5, plano.operacoes.length - 1]) {
+      seq = 0
+      const parcial = new Banco()
+      const p1 = planejarImportacao(base, parcial.paraEstado(), evento, gerar)
+      parcial.aplicar(p1.operacoes.slice(0, corte))
+      const p2 = planejarImportacao(base, parcial.paraEstado(), evento, gerar)
+      parcial.aplicar(p2.operacoes)
+      const p3 = planejarImportacao(base, parcial.paraEstado(), evento, gerar)
+      expect(p3.operacoes).toEqual([])
+      expect(parcial.paraEstado().familias.length).toBe(2)
+      expect(parcial.paraEstado().familias.flatMap((f) => f.pessoas).length).toBe(3)
+    }
+  })
+})
+
+describe('lotes', () => {
+  it('401 operações viram 2 lotes de até 400', () => {
+    const ops = Array.from({ length: 401 }, (_, i) => ({ caminho: `x/${i}`, dados: {} }))
+    const lotes = dividirEmLotes(ops, 400)
+    expect(lotes.map((l) => l.length)).toEqual([400, 1])
+  })
+})

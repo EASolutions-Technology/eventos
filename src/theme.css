@@ -84,3 +84,10 @@ button, a.botao {
 .inicio__roteiro ol { list-style: none; margin: 0; padding: 0; }
 .inicio__roteiro li { display: grid; grid-template-columns: 4.5rem 1fr; gap: 1rem; padding: 0.6rem 0; border-top: 1px solid var(--linha); }
 .inicio__roteiro time { font-variant-numeric: tabular-nums; color: var(--destaque); font-weight: 600; }
+
+/* ---------- Importar ---------- */
+.importar { max-width: 44rem; margin: 0 auto; padding: 2rem 1.25rem 4rem; display: grid; gap: 1rem; }
+.importar h1 { font-size: 2rem; }
+.importar__bloco h2 { font-size: 1.25rem; }
+.importar__bloco ul { margin: 0.25rem 0 0; padding-left: 1.25rem; }
+.importar button:disabled { opacity: 0.45; cursor: not-allowed; }

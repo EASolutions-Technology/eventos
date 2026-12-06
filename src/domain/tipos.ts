@@ -34,12 +34,14 @@ export interface Familia {
 export interface Pessoa {
   codigo: string
   nome: string
-  nomeNaPlanilha: string
+  nomeNaPlanilha?: string // pessoas criadas pelo portal não têm
   nomeAnterior?: string
   tipo: Tipo
   presenca: Presenca
   situacao: Situacao
   removida: boolean
+  origem: 'planilha' | 'portal'
+  movidaPara?: string // código da família para onde a pessoa foi (importação)
 }
 
 export interface Presente {

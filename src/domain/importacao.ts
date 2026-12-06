@@ -1,0 +1,350 @@
+import type { ConfigPublica, Familia, Pessoa } from './tipos'
+import { novoToken } from './token'
+
+export interface LinhaPlanilha {
+  linha: number
+  codigo: string
+  codigoFamilia: string
+  nome: string
+  familia?: string
+  convidadoDe?: string
+  telefone?: string
+  mesa?: string
+  adultos: number
+  criancas: number
+  /** Problema ao ler a mesa (fórmula): sem valor calculado ou erro do Excel. */
+  mesaProblema?: 'sem_valor' | 'erro'
+}
+
+export interface PessoaAtual extends Pessoa {
+  token: string
+}
+export interface FamiliaAtual extends Familia {
+  token: string
+  pessoas: PessoaAtual[]
+}
+export interface PrivadoAtual {
+  token: string
+  telefone?: string
+  convidadoDe?: string
+  mesa?: string
+}
+export interface IngressoAtual {
+  token: string
+  nomeFamilia: string
+  mesa?: string
+  entraram?: number
+  primeiraEntrada?: unknown
+}
+export interface EstadoAtual {
+  familias: FamiliaAtual[]
+  privado: Record<string, PrivadoAtual>
+  ingressos: Record<string, IngressoAtual>
+  config: Partial<ConfigPublica> | null
+}
+
+/** Uma gravação com merge: campos de `dados` são escritos, os de `apagarCampos` removidos. */
+export interface Operacao {
+  caminho: string
+  dados: Record<string, unknown>
+  apagarCampos?: string[]
+}
+
+export interface PlanoImportacao {
+  erros: string[]
+  avisos: string[]
+  novas: string[]
+  alteradas: { codigo: string; campos: string[] }[]
+  removidas: string[]
+  familiasNovas: string[]
+  familiasAlteradas: string[]
+  privadoAlterado: string[]
+  eventoAlterado: boolean
+  operacoes: Operacao[]
+}
+
+const RE_COD = /^C\d{4}$/
+const RE_FAM = /^F\d{3}$/
+
+const primeiro = <T>(xs: (T | undefined)[]): T | undefined => xs.find((x) => x !== undefined && x !== '')
+const unicos = (xs: (string | undefined)[]): string[] => [...new Set(xs.filter((x): x is string => !!x))]
+/** Comparação profunda sem depender da ordem das chaves. */
+function igual(a: unknown, b: unknown): boolean {
+  if (a === b) return true
+  if (typeof a !== 'object' || typeof b !== 'object' || !a || !b) return false
+  if (Array.isArray(a) !== Array.isArray(b)) return false
+  const ka = Object.keys(a as object), kb = Object.keys(b as object)
+  return ka.length === kb.length && ka.every((k) => igual((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k]))
+}
+const listaLinhas = (ls: LinhaPlanilha[]) => ls.map((l) => l.linha).join(' e ')
+
+export function dividirEmLotes<T>(itens: T[], tamanho = 400): T[][] {
+  const lotes: T[][] = []
+  for (let i = 0; i < itens.length; i += tamanho) lotes.push(itens.slice(i, i + tamanho))
+  return lotes
+}
+
+function planoVazio(erros: string[], avisos: string[]): PlanoImportacao {
+  return {
+    erros, avisos, novas: [], alteradas: [], removidas: [], familiasNovas: [],
+    familiasAlteradas: [], privadoAlterado: [], eventoAlterado: false, operacoes: [],
+  }
+}
+
+interface FamPlano {
+  codigo: string
+  nome: string
+  linhas: LinhaPlanilha[]
+  token: string
+  ingressoId: string
+  existente?: FamiliaAtual
+}
+
+export function planejarImportacao(
+  linhasBrutas: LinhaPlanilha[],
+  atual: EstadoAtual,
+  evento?: Partial<ConfigPublica>,
+  gerar: () => string = novoToken,
+): PlanoImportacao {
+  const erros: string[] = []
+  const avisos: string[] = []
+
+  // ---------- validação ----------
+  const linhas: LinhaPlanilha[] = []
+  for (const l of linhasBrutas) {
+    if (!l.nome && !l.codigo) continue
+    if (!l.nome) {
+      avisos.push(`Linha ${l.linha}: código ${l.codigo} sem nome; a linha foi ignorada.`)
+      continue
+    }
+    if (!l.codigo) {
+      erros.push(`Linha ${l.linha}: "${l.nome}" sem código. Rode a preparação da planilha.`)
+      continue
+    }
+    linhas.push(l)
+  }
+
+  const porCodigo = new Map<string, LinhaPlanilha[]>()
+  for (const l of linhas) porCodigo.set(l.codigo, [...(porCodigo.get(l.codigo) ?? []), l])
+  for (const [c, ls] of porCodigo) {
+    if (ls.length > 1) erros.push(`Código ${c} repetido nas linhas ${listaLinhas(ls)}.`)
+  }
+  for (const l of linhas) {
+    if (!RE_COD.test(l.codigo)) erros.push(`Linha ${l.linha}: código "${l.codigo}" fora do formato C0000.`)
+    if (!l.codigoFamilia) erros.push(`Linha ${l.linha}: sem código de família.`)
+    else if (!RE_FAM.test(l.codigoFamilia)) erros.push(`Linha ${l.linha}: código de família fora do formato F000.`)
+    if (!Number.isInteger(l.adultos) || !Number.isInteger(l.criancas) || l.adultos + l.criancas !== 1) {
+      erros.push(`Linha ${l.linha}: cada linha deve ter uma pessoa (adultos + crianças = 1).`)
+    }
+    if (l.mesaProblema === 'erro') avisos.push(`Linha ${l.linha}: a mesa tem erro no Excel e foi tratada como vazia.`)
+    if (l.mesaProblema === 'sem_valor') avisos.push(`Linha ${l.linha}: mesa sem valor calculado. Abra e salve a planilha no Excel.`)
+  }
+
+  const porFamilia = new Map<string, LinhaPlanilha[]>()
+  for (const l of linhas) {
+    if (RE_FAM.test(l.codigoFamilia)) porFamilia.set(l.codigoFamilia, [...(porFamilia.get(l.codigoFamilia) ?? []), l])
+  }
+  const grupoParaCodigos = new Map<string, Set<string>>()
+  for (const [f, ls] of [...porFamilia].sort()) {
+    const grupos = unicos(ls.map((l) => l.familia))
+    if (grupos.length > 1) {
+      erros.push(`${f} junta grupos diferentes: ${grupos.map((g) => `"${g}"`).join(' e ')} (linhas ${ls.map((l) => l.linha).join(', ')}).`)
+    }
+    for (const g of grupos) grupoParaCodigos.set(g, (grupoParaCodigos.get(g) ?? new Set()).add(f))
+    if (unicos(ls.map((l) => l.telefone)).length > 1) avisos.push(`${f}: telefones diferentes nas linhas ${ls.map((l) => l.linha).join(', ')}.`)
+    if (unicos(ls.map((l) => l.convidadoDe)).length > 1) avisos.push(`${f}: "convidado de" diferente nas linhas ${ls.map((l) => l.linha).join(', ')}.`)
+    if (unicos(ls.map((l) => l.mesa)).length > 1) avisos.push(`${f}: mesas diferentes nas linhas ${ls.map((l) => l.linha).join(', ')}.`)
+  }
+  for (const [g, cods] of grupoParaCodigos) {
+    if (cods.size > 1) avisos.push(`O grupo "${g}" aparece com mais de um código de família (${[...cods].sort().join(', ')}); serão links separados.`)
+  }
+
+  const ativas = new Map<string, FamiliaAtual>()
+  for (const f of atual.familias.filter((x) => x.ativa)) {
+    if (ativas.has(f.codigo)) erros.push(`Há duas famílias ativas com o código ${f.codigo} no portal.`)
+    ativas.set(f.codigo, f)
+  }
+
+  if (evento) {
+    const faltando = (['dataCivil', 'igrejaData', 'festaHora'] as const).filter((k) => !evento[k])
+    if (faltando.length) erros.push(`Aba Portal: preencha ou corrija ${faltando.join(', ')}.`)
+  }
+
+  if (erros.length) return planoVazio(erros, avisos)
+
+  // ---------- plano ----------
+  const plano = planoVazio(erros, avisos)
+  const fam1: Operacao[] = [], ing2: Operacao[] = [], pes3: Operacao[] = [], marc4: Operacao[] = [], priv5: Operacao[] = [], cfg6: Operacao[] = []
+
+  const familias: FamPlano[] = []
+  for (const [codigo, ls] of [...porFamilia].sort(([a], [b]) => a.localeCompare(b))) {
+    const existente = ativas.get(codigo)
+    const ordenadas = [...ls].sort((a, b) => a.linha - b.linha)
+    const nome = primeiro(ordenadas.map((l) => l.familia)) ?? ordenadas[0].nome
+    familias.push({
+      codigo, nome, linhas: ordenadas,
+      token: existente?.token ?? gerar(),
+      ingressoId: existente?.ingressoId ?? gerar(),
+      existente,
+    })
+  }
+  const famPorCodigo = new Map(familias.map((f) => [f.codigo, f]))
+
+  for (const f of familias) {
+    const mesa = unicos(f.linhas.map((l) => l.mesa)).join(', ') || undefined
+    const telefone = primeiro(f.linhas.map((l) => l.telefone))
+    const convidadoDe = primeiro(f.linhas.map((l) => l.convidadoDe))
+
+    if (!f.existente) {
+      plano.familiasNovas.push(f.codigo)
+      fam1.push({ caminho: `familias/${f.token}`, dados: { codigo: f.codigo, nome: f.nome, ingressoId: f.ingressoId, ativa: true } })
+    } else if (f.existente.nome !== f.nome) {
+      plano.familiasAlteradas.push(f.codigo)
+      fam1.push({ caminho: `familias/${f.token}`, dados: { nome: f.nome } })
+    }
+
+    const ing = atual.ingressos[f.ingressoId]
+    if (!ing) {
+      ing2.push({ caminho: `ingressos/${f.ingressoId}`, dados: { token: f.token, nomeFamilia: f.nome, ...(mesa ? { mesa } : {}), entraram: 0 } })
+    } else {
+      const dados: Record<string, unknown> = {}
+      const apagar: string[] = []
+      if (ing.nomeFamilia !== f.nome) dados.nomeFamilia = f.nome
+      if (mesa && ing.mesa !== mesa) dados.mesa = mesa
+      if (!mesa && ing.mesa !== undefined) apagar.push('mesa')
+      if (Object.keys(dados).length || apagar.length) ing2.push({ caminho: `ingressos/${f.ingressoId}`, dados, apagarCampos: apagar })
+    }
+
+    const desejado: Record<string, string | undefined> = { token: f.token, telefone, convidadoDe, mesa }
+    const cur = atual.privado[f.codigo] as unknown as Record<string, string | undefined> | undefined
+    if (cur?.token && cur.token !== f.token) avisos.push(`${f.codigo}: o link guardado em "privado" não era o da família ativa e foi corrigido.`)
+    const dados: Record<string, unknown> = {}
+    const apagar: string[] = []
+    for (const k of ['token', 'telefone', 'convidadoDe', 'mesa']) {
+      if (desejado[k] !== undefined && desejado[k] !== cur?.[k]) dados[k] = desejado[k]
+      if (desejado[k] === undefined && cur?.[k] !== undefined) apagar.push(k)
+    }
+    if (Object.keys(dados).length || apagar.length) {
+      plano.privadoAlterado.push(f.codigo)
+      priv5.push({ caminho: `privado/${f.codigo}`, dados, apagarCampos: apagar })
+    }
+  }
+
+  for (const [codigo, f] of ativas) {
+    if (!famPorCodigo.has(codigo) && f.pessoas.some((p) => p.origem !== 'portal' && !p.removida)) {
+      avisos.push(`${codigo}: ficou sem pessoas na planilha; todas serão marcadas como removidas.`)
+    }
+  }
+
+  // pessoas (apenas as que vieram da planilha; as do portal nunca são tocadas)
+  const copias = new Map<string, PessoaAtual[]>()
+  for (const f of atual.familias) {
+    for (const p of f.pessoas) {
+      if (p.origem === 'portal') continue
+      copias.set(p.codigo, [...(copias.get(p.codigo) ?? []), { ...p, token: f.token }])
+    }
+  }
+
+  const tokensAtivos = new Set(atual.familias.filter((f) => f.ativa).map((f) => f.token))
+  const linhasOrdenadas = [...linhas].sort((a, b) => a.codigo.localeCompare(b.codigo))
+  for (const l of linhasOrdenadas) {
+    const fam = famPorCodigo.get(l.codigoFamilia)!
+    const tipo = l.criancas === 1 ? 'crianca' : 'adulto'
+    const cs = copias.get(l.codigo) ?? []
+    const semMarca = cs.filter((c) => !c.movidaPara)
+    // Cópias em famílias desativadas (link trocado) só valem se não houver outra.
+    const viva = (c: PessoaAtual) => tokensAtivos.has(c.token)
+    const ativa =
+      semMarca.find((c) => c.token === fam.token) ??
+      semMarca.find(viva) ??
+      semMarca[0] ??
+      cs.find((c) => c.token === fam.token) ??
+      cs.find(viva) ??
+      cs[0]
+
+    if (!ativa) {
+      plano.novas.push(l.codigo)
+      pes3.push({
+        caminho: `familias/${fam.token}/pessoas/${l.codigo}`,
+        dados: { nome: l.nome, nomeNaPlanilha: l.nome, tipo, presenca: 'aguardando', situacao: 'aprovada', removida: false, origem: 'planilha' },
+      })
+      continue
+    }
+
+    const corrigido = ativa.nomeNaPlanilha !== undefined && ativa.nome !== ativa.nomeNaPlanilha
+    if (corrigido && ativa.nome !== l.nome) {
+      avisos.push(`${l.codigo}: nome corrigido no portal mantido ("${ativa.nome}"); a planilha diz "${l.nome}".`)
+    }
+    const nomeFinal = corrigido ? ativa.nome : l.nome
+
+    if (ativa.token === fam.token) {
+      const dados: Record<string, unknown> = {}
+      const campos: string[] = []
+      if (ativa.nomeNaPlanilha !== l.nome) {
+        dados.nomeNaPlanilha = l.nome
+        if (corrigido) campos.push('nomeNaPlanilha')
+      }
+      if (!corrigido && ativa.nome !== l.nome) {
+        dados.nome = l.nome
+        campos.push('nome')
+      }
+      if (ativa.tipo !== tipo) { dados.tipo = tipo; campos.push('tipo') }
+      if (ativa.removida) { dados.removida = false; campos.push('removida') }
+      const apagar = ativa.movidaPara !== undefined ? ['movidaPara'] : []
+      if (Object.keys(dados).length || apagar.length) {
+        pes3.push({ caminho: `familias/${fam.token}/pessoas/${l.codigo}`, dados, apagarCampos: apagar })
+        if (campos.length) plano.alteradas.push({ codigo: l.codigo, campos })
+      }
+    } else {
+      const dados: Record<string, unknown> = {
+        nome: nomeFinal, nomeNaPlanilha: l.nome, tipo, presenca: ativa.presenca,
+        situacao: ativa.situacao, removida: false, origem: 'planilha',
+      }
+      if (ativa.nomeAnterior !== undefined) dados.nomeAnterior = ativa.nomeAnterior
+      pes3.push({ caminho: `familias/${fam.token}/pessoas/${l.codigo}`, dados, apagarCampos: ['movidaPara'] })
+      plano.alteradas.push({ codigo: l.codigo, campos: ['familia'] })
+    }
+
+    for (const c of cs) {
+      if (c.token === fam.token) continue
+      if (c.removida && c.movidaPara === fam.codigo) continue
+      marc4.push({ caminho: `familias/${c.token}/pessoas/${l.codigo}`, dados: { removida: true, movidaPara: fam.codigo } })
+    }
+  }
+
+  const codigosNaPlanilha = new Set(linhas.map((l) => l.codigo))
+  for (const [codigo, cs] of [...copias].sort(([a], [b]) => a.localeCompare(b))) {
+    if (codigosNaPlanilha.has(codigo)) continue
+    let removeu = false
+    for (const c of cs) {
+      if (c.movidaPara || c.removida) continue
+      marc4.push({ caminho: `familias/${c.token}/pessoas/${codigo}`, dados: { removida: true } })
+      removeu = true
+    }
+    if (removeu) plano.removidas.push(codigo)
+  }
+
+  // evento: só os campos que a planilha manda
+  if (evento) {
+    const desejado: Record<string, unknown> = {
+      dataCivil: evento.dataCivil, horaCivil: evento.horaCivil, igrejaData: evento.igrejaData,
+      igrejaNome: evento.igrejaNome, igrejaEndereco: evento.igrejaEndereco, festaHora: evento.festaHora,
+      festaLocal: evento.festaLocal, festaEndereco: evento.festaEndereco, roteiro: evento.roteiro ?? [],
+    }
+    const cfg = atual.config as Record<string, unknown> | null
+    const dados: Record<string, unknown> = {}
+    const apagar: string[] = []
+    for (const [k, v] of Object.entries(desejado)) {
+      if (v !== undefined && !igual(v, cfg?.[k])) dados[k] = v
+      if (v === undefined && cfg?.[k] !== undefined) apagar.push(k)
+    }
+    if (!cfg) dados.mensagem = ''
+    if (Object.keys(dados).length || apagar.length) {
+      plano.eventoAlterado = true
+      cfg6.push({ caminho: 'config/publico', dados, apagarCampos: apagar })
+    }
+  }
+
+  plano.operacoes = [...fam1, ...ing2, ...pes3, ...marc4, ...priv5, ...cfg6]
+  return plano
+}
