@@ -1144,15 +1144,17 @@ p[role='alert'] {
 }
 
 .painel__monograma {
-  width: 2.35rem;
   height: 2.35rem;
+  min-width: 2.85rem;
+  padding: 0 0.55rem;
   border-radius: var(--raio-sm);
   background: var(--destaque);
   color: var(--destaque-texto);
   font-family: var(--fonte-titulo);
-  font-size: 1rem;
+  font-size: 0.95rem;
   font-style: italic;
   font-weight: 600;
+  white-space: nowrap;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1425,14 +1427,14 @@ p[role='alert'] {
   gap: 1rem;
 }
 
-@media (min-width: 72rem) {
+@media (min-width: 68rem) {
   .convidados__lista--grade {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-items: start;
+    align-items: stretch;
   }
 }
 
-@media (min-width: 108rem) {
+@media (min-width: 118rem) {
   .convidados__lista--grade {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
@@ -1444,23 +1446,22 @@ p[role='alert'] {
   border: 1px solid var(--linha);
   border-radius: var(--raio-md);
   box-shadow: var(--sombra-sutil);
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: 0.85rem;
+  height: 100%;
 }
 
 .convidados__cartao-topo {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 0.45rem 1rem;
+  display: grid;
+  gap: 0.3rem;
 }
 
 .convidados__etiquetas {
   display: flex;
   flex-wrap: wrap;
   gap: 0.35rem;
-  margin-bottom: 0.35rem;
+  margin-bottom: 0.25rem;
 }
 
 .convidados__cartao h2 {
@@ -1478,10 +1479,20 @@ p[role='alert'] {
 .convidados__membros {
   list-style: none;
   margin: 0;
-  padding: 0.75rem 0 0;
+  padding: 0.75rem 0.25rem 0 0;
   border-top: 1px solid var(--linha);
   display: grid;
   gap: 0.45rem;
+  max-height: 12.5rem;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.convidados__rodape-cartao {
+  margin-top: auto;
+  padding-top: 0.5rem;
+  display: grid;
+  gap: 0.65rem;
 }
 
 .convidados__membro {
@@ -1809,6 +1820,9 @@ p[role='alert'] {
   border-top: 1px solid var(--linha);
   display: grid;
   gap: 0.45rem;
+  max-height: 14rem;
+  overflow-y: auto;
+  scrollbar-width: thin;
 }
 
 .importar__pessoas li {

@@ -85,17 +85,19 @@ function Cartao({ item }: { item: ItemLista }) {
       )}
 
       {item.privadoDesatualizado && <p className="convidados__aviso">Reimporte a planilha: o telefone está ligado a um link antigo.</p>}
-      <p className="convidados__link">{link}</p>
-      <div className="convidados__acoes">
-        <a className="botao" href={linkWhatsApp(item.telefone, montarMensagem(item.nome, link))} target="_blank" rel="noopener noreferrer">
-          Enviar por WhatsApp
-        </a>
-        <button type="button" className="botao--secundario" onClick={async () => { await navigator.clipboard?.writeText(link); setCopiado(true) }}>
-          {copiado ? 'Link copiado' : 'Copiar link'}
-        </button>
-        <button type="button" className="botao--perigo" onClick={trocar} disabled={trocando}>Trocar link</button>
+      <div className="convidados__rodape-cartao">
+        <p className="convidados__link">{link}</p>
+        <div className="convidados__acoes">
+          <a className="botao" href={linkWhatsApp(item.telefone, montarMensagem(item.nome, link))} target="_blank" rel="noopener noreferrer">
+            Enviar por WhatsApp
+          </a>
+          <button type="button" className="botao--secundario" onClick={async () => { await navigator.clipboard?.writeText(link); setCopiado(true) }}>
+            {copiado ? 'Link copiado' : 'Copiar link'}
+          </button>
+          <button type="button" className="botao--perigo" onClick={trocar} disabled={trocando}>Trocar link</button>
+        </div>
+        {erro && <p role="alert">{erro}</p>}
       </div>
-      {erro && <p role="alert">{erro}</p>}
     </li>
   )
 }
