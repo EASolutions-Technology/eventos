@@ -12,3 +12,7 @@ firestore-debug.log
 .firebase/
 dist-teste/
 .claude/
+.vercel/
+
+.vercel
+.env*
