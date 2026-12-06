@@ -1,0 +1,8 @@
+.env.local
+*.xlsx
+!tests/fixtures/*.xlsx
+node_modules/
+dist/
+__pycache__/
+.pytest_cache/
+.superpowers/
