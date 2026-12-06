@@ -1,5 +1,5 @@
 import {
-  addDoc, collection, collectionGroup, deleteDoc, deleteField, doc, getDoc, onSnapshot, query, runTransaction, Timestamp, updateDoc, where,
+  addDoc, collection, collectionGroup, deleteDoc, deleteField, doc, getDoc, serverTimestamp, onSnapshot, query, runTransaction, Timestamp, updateDoc, where,
 } from 'firebase/firestore'
 import { db } from './firebase'
 import { reservarEm } from './reservar'
@@ -29,7 +29,11 @@ export function ouvirPresentes(opcoes: { todos: boolean }, cb: (lista: PresenteC
   }
   const consulta = opcoes.todos ? collection(db, 'presentes') : query(collection(db, 'presentes'), where('ativo', '==', true))
   const a = onSnapshot(consulta, (s) => {
-    presentes = s.docs.map((d) => ({ ...(d.data() as Omit<Presente, 'id'>), id: d.id })).sort((x, y) => x.titulo.localeCompare(y.titulo, 'pt-BR'))
+    presentes = s.docs.map((d) => {
+      const x = d.data()
+      const atualizado = x.valorAtualizadoEm as Timestamp | undefined
+      return { ...(x as Omit<Presente, 'id'>), id: d.id, ...(atualizado?.toDate ? { valorAtualizadoEm: atualizado.toDate() } : {}) }
+    }).sort((x, y) => x.titulo.localeCompare(y.titulo, 'pt-BR'))
     emitir()
   }, erro)
   const b = onSnapshot(collectionGroup(db, 'vagas'), (s) => {
@@ -84,14 +88,25 @@ export async function reservar(token: string, presenteId: string, nome: string):
 export async function salvarPresente(d: DadosPresente, id?: string): Promise<void> {
   const base = { titulo: d.titulo.trim(), tipo: d.tipo, quantidade: d.quantidade }
   if (id) {
+    // o valor de referência mudou? então registra quando foi consultado (para o aviso "confira na loja")
+    const atual = (await getDoc(doc(db, 'presentes', id))).data()
+    const mudouValor = d.valor !== undefined && d.valor !== atual?.valor
     await updateDoc(doc(db, 'presentes', id), {
       ...base,
+      valor: d.valor ?? deleteField(),
       valorCota: d.valorCota ?? deleteField(),
       link: d.link ?? deleteField(),
+      imagem: d.imagem ?? deleteField(),
+      ...(d.valor === undefined ? { valorAtualizadoEm: deleteField() } : mudouValor ? { valorAtualizadoEm: serverTimestamp() } : {}),
     })
   } else {
     await addDoc(collection(db, 'presentes'), {
-      ...base, ...(d.valorCota !== undefined ? { valorCota: d.valorCota } : {}), ...(d.link ? { link: d.link } : {}), ativo: true,
+      ...base,
+      ...(d.valor !== undefined ? { valor: d.valor, valorAtualizadoEm: serverTimestamp() } : {}),
+      ...(d.valorCota !== undefined ? { valorCota: d.valorCota } : {}),
+      ...(d.link ? { link: d.link } : {}),
+      ...(d.imagem ? { imagem: d.imagem } : {}),
+      ativo: true,
     })
   }
 }

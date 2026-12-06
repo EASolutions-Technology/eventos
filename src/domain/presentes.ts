@@ -55,8 +55,12 @@ export function rotuloLoja(link: string | undefined): string {
 export function lerValor(texto: string): number | undefined {
   const t = texto.replace(/R\$/gi, '').replace(/\s/g, '')
   if (t === '') return undefined
-  const normal = t.includes(',') ? t.replace(/\./g, '').replace(',', '.') : t
-  return /^\d+(\.\d+)?$/.test(normal) ? Number(normal) : NaN
+  let normal: string
+  if (t.includes(',')) normal = t.replace(/\./g, '').replace(',', '.')
+  else if (/^\d{1,3}(\.\d{3})+$/.test(t)) normal = t.replace(/\./g, '') // "1.234" é milhar
+  else normal = t
+  if (!/^\d+(\.\d{1,2})?$/.test(normal)) return NaN // até 2 casas decimais
+  return Number(normal)
 }
 
 export interface DadosPresente {

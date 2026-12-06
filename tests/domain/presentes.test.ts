@@ -77,6 +77,21 @@ describe('lerValor', () => {
     expect(lerValor('R$ 1.234,56')).toBe(1234.56)
     expect(lerValor('99.90')).toBe(99.9)
   })
+  it('ponto seguido de exatamente 3 dígitos é milhar ("1.234" é mil duzentos e trinta e quatro)', () => {
+    expect(lerValor('1.234')).toBe(1234)
+    expect(lerValor('2.500')).toBe(2500)
+    expect(lerValor('1.234.567')).toBe(1234567)
+    expect(lerValor('R$ 2.500')).toBe(2500)
+  })
+  it('ponto com 1 ou 2 dígitos depois continua sendo decimal', () => {
+    expect(lerValor('1.5')).toBe(1.5)
+    expect(lerValor('99.90')).toBe(99.9)
+  })
+  it('mais de 2 casas decimais é inválido', () => {
+    expect(lerValor('10,999')).toBeNaN()
+    expect(lerValor('10,5')).toBe(10.5)
+    expect(lerValor('1.234,567')).toBeNaN()
+  })
   it('vazio dá undefined; lixo dá NaN', () => {
     expect(lerValor('')).toBeUndefined()
     expect(lerValor('  ')).toBeUndefined()

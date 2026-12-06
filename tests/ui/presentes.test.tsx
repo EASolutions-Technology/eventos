@@ -31,7 +31,7 @@ import PresentesAdmin from '../../src/paginas/painel/PresentesAdmin'
 
 const TOKEN = 'aB3dE6gH9jK2mN5pQ8sT1vW4yZ7cF0hJ'
 const lista = [
-  { id: 'p1', titulo: 'Liquidificador', tipo: 'item', quantidade: 1, ativo: true, ocupadas: [], link: 'https://loja.com/liq' },
+  { id: 'p1', titulo: 'Liquidificador', tipo: 'item', quantidade: 1, ativo: true, ocupadas: [], link: 'https://loja.com/liq', valor: 199.9, imagem: 'https://http2.mlstatic.com/liq.webp' },
   { id: 'p2', titulo: 'Cota lua de mel', tipo: 'cota', quantidade: 3, valorCota: 100, ativo: true, ocupadas: [0] },
   { id: 'p3', titulo: 'Já levado', tipo: 'item', quantidade: 1, ativo: true, ocupadas: [0] },
   { id: 'p4', titulo: 'Link ruim', tipo: 'item', quantidade: 1, ativo: true, ocupadas: [], link: 'http://inseguro.com' },
@@ -110,6 +110,55 @@ describe('Presentes (convidado)', () => {
     em(() => d.emitirConfig({ mensagem: '', pixChave: 'chave-aleatoria', pixNome: 'Fulano' }))
     expect(screen.getAllByRole('button', { name: 'Copiar Pix' }).length).toBeGreaterThan(0)
   })
+  it('cartão mostra a imagem, o valor em reais e o aviso de valor de referência', () => {
+    const { container } = abrir()
+    em(() => d.emitirPresentes(lista))
+    const li = screen.getByText('Liquidificador').closest('li')!
+    expect(li.querySelector('img')).toHaveAttribute('src', 'https://http2.mlstatic.com/liq.webp')
+    expect(li.querySelector('img')).toHaveAttribute('loading', 'lazy')
+    expect(li).toHaveTextContent(/R\$\s*199,90/)
+    expect(li).toHaveTextContent(/valor de referência/i)
+    expect(container.querySelector('img[src^="http:"]')).toBeNull()
+  })
+  it('imagem que falha ao carregar mostra um bloco "sem foto", nunca imagem quebrada', () => {
+    abrir()
+    em(() => d.emitirPresentes(lista))
+    const li = screen.getByText('Liquidificador').closest('li')!
+    fireEvent.error(li.querySelector('img')!)
+    expect(li.querySelector('img')).toBeNull()
+    expect(within(li).getByText(/foto indisponível/i)).toBeInTheDocument()
+  })
+  it('imagem de outro site é ignorada (só Mercado Livre)', () => {
+    abrir()
+    em(() => d.emitirPresentes([{ ...lista[0], id: 'px', titulo: 'Intruso', imagem: 'https://exemplo.com/a.jpg' }]))
+    expect(screen.getByText('Intruso').closest('li')!.querySelector('img')).toBeNull()
+  })
+  it('cota mostra o valor da cota e o valor total de referência', () => {
+    abrir()
+    em(() => d.emitirPresentes([{ id: 'pc', titulo: 'Lua de mel', tipo: 'cota', quantidade: 5, valor: 1000, valorCota: 200, ativo: true, ocupadas: [] }]))
+    const li = screen.getByText('Lua de mel').closest('li')!
+    expect(li).toHaveTextContent(/Cota de R\$\s*200,00/)
+    expect(li).toHaveTextContent(/total de referência R\$\s*1\.000,00/)
+  })
+  it('cota sem valor de cota mas com valor total diz que o valor é o total, não da cota', () => {
+    abrir()
+    em(() => d.emitirPresentes([{ id: 'pt', titulo: 'Viagem', tipo: 'cota', quantidade: 5, valor: 5000, ativo: true, ocupadas: [] }]))
+    expect(screen.getByText('Viagem').closest('li')!.textContent).toMatch(/5\.000,00 · valor total de referência/)
+  })
+  it('botão da loja: "Ver no Mercado Livre" ou "Ver na loja", com rel seguro e nome acessível', () => {
+    abrir()
+    em(() => d.emitirPresentes([
+      { ...lista[0], id: 'ml', titulo: 'Do ML', link: 'https://produto.mercadolivre.com.br/MLB-1' },
+      { ...lista[0], id: 'am', titulo: 'Da Amazon', link: 'https://www.amazon.com.br/x' },
+      { ...lista[0], id: 'sl', titulo: 'Sem link', link: undefined },
+    ]))
+    const ml = within(screen.getByText('Do ML').closest('li')!).getByRole('link')
+    expect(ml).toHaveTextContent('Ver no Mercado Livre')
+    expect(ml).toHaveAttribute('rel', 'noopener noreferrer')
+    expect(ml).toHaveAttribute('aria-label', expect.stringContaining('Do ML'))
+    expect(within(screen.getByText('Da Amazon').closest('li')!).getByRole('link')).toHaveTextContent('Ver na loja')
+    expect(within(screen.getByText('Sem link').closest('li')!).queryByRole('link')).toBeNull()
+  })
   it('link de loja só aparece se for https://', () => {
     abrir()
     em(() => d.emitirPresentes(lista))
@@ -148,11 +197,64 @@ describe('PresentesAdmin', () => {
     render(<PresentesAdmin />)
     em(() => d.emitirPresentes([]))
     fireEvent.change(screen.getByLabelText('Nome do presente'), { target: { value: 'Jogo de panelas' } })
-    fireEvent.change(screen.getByLabelText('Link da loja (https://)'), { target: { value: 'https://loja.com/p' } })
+    fireEvent.change(screen.getByLabelText('Link da loja (https://)'), { target: { value: 'https://produto.mercadolivre.com.br/p' } })
+    fireEvent.change(screen.getByLabelText('Endereço da imagem'), { target: { value: 'https://http2.mlstatic.com/p.webp' } })
+    fireEvent.change(screen.getByLabelText('Valor de referência (R$)'), { target: { value: '1.234,56' } })
     fireEvent.click(screen.getByRole('button', { name: 'Adicionar presente' }))
     await waitFor(() =>
-      expect(d.salvarPresente).toHaveBeenCalledWith({ titulo: 'Jogo de panelas', tipo: 'item', quantidade: 1, link: 'https://loja.com/p' }, undefined),
+      expect(d.salvarPresente).toHaveBeenCalledWith(
+        { titulo: 'Jogo de panelas', tipo: 'item', quantidade: 1, valor: 1234.56, link: 'https://produto.mercadolivre.com.br/p', imagem: 'https://http2.mlstatic.com/p.webp' },
+        undefined,
+      ),
     )
+  })
+  it('presente novo sem imagem, link ou valor é recusado', () => {
+    render(<PresentesAdmin />)
+    em(() => d.emitirPresentes([]))
+    fireEvent.change(screen.getByLabelText('Nome do presente'), { target: { value: 'Só o nome' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Adicionar presente' }))
+    expect(screen.getByRole('alert')).toHaveTextContent(/imagem/i)
+    expect(d.salvarPresente).not.toHaveBeenCalled()
+  })
+  it('imagem que não é do Mercado Livre é recusada', () => {
+    render(<PresentesAdmin />)
+    em(() => d.emitirPresentes([]))
+    fireEvent.change(screen.getByLabelText('Nome do presente'), { target: { value: 'X' } })
+    fireEvent.change(screen.getByLabelText('Endereço da imagem'), { target: { value: 'https://exemplo.com/a.jpg' } })
+    fireEvent.change(screen.getByLabelText('Link da loja (https://)'), { target: { value: 'https://meli.la/x' } })
+    fireEvent.change(screen.getByLabelText('Valor de referência (R$)'), { target: { value: '10' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Adicionar presente' }))
+    expect(screen.getByRole('alert')).toHaveTextContent(/Mercado Livre/)
+    expect(d.salvarPresente).not.toHaveBeenCalled()
+  })
+  it('mostra a prévia da imagem quando o endereço é válido', () => {
+    render(<PresentesAdmin />)
+    em(() => d.emitirPresentes([]))
+    expect(screen.queryByAltText('Prévia da imagem')).toBeNull()
+    fireEvent.change(screen.getByLabelText('Endereço da imagem'), { target: { value: 'https://http2.mlstatic.com/p.webp' } })
+    expect(screen.getByAltText('Prévia da imagem')).toHaveAttribute('src', 'https://http2.mlstatic.com/p.webp')
+  })
+  it('cota: sugere o valor da cota dividindo o valor total pela quantidade', () => {
+    render(<PresentesAdmin />)
+    em(() => d.emitirPresentes([]))
+    fireEvent.change(screen.getByLabelText('Tipo'), { target: { value: 'cota' } })
+    fireEvent.change(screen.getByLabelText('Quantidade de cotas'), { target: { value: '4' } })
+    fireEvent.change(screen.getByLabelText('Valor de referência (R$)'), { target: { value: '1000' } })
+    expect(screen.getByLabelText('Valor da cota (R$)')).toHaveValue('250')
+  })
+  it('lista avisa o que falta em presentes antigos (sem foto, sem link)', () => {
+    render(<PresentesAdmin />)
+    em(() => d.emitirPresentes([{ id: 'p8', titulo: 'Antigo', tipo: 'item', quantidade: 1, ativo: true, ocupadas: [] }]))
+    const li = screen.getByText('Antigo').closest('li')!
+    expect(li).toHaveTextContent(/sem foto/i)
+    expect(li).toHaveTextContent(/sem link/i)
+  })
+  it('editar um presente antigo não exige foto nem link', async () => {
+    render(<PresentesAdmin />)
+    em(() => d.emitirPresentes([{ id: 'p8', titulo: 'Antigo', tipo: 'item', quantidade: 1, ativo: true, ocupadas: [] }]))
+    fireEvent.click(within(screen.getByText('Antigo').closest('li')!).getByRole('button', { name: 'Editar' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar alterações' }))
+    await waitFor(() => expect(d.salvarPresente).toHaveBeenCalled())
   })
   it('recusa link http e quantidade inválida sem gravar', () => {
     render(<PresentesAdmin />)

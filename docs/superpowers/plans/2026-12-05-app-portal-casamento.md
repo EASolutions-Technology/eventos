@@ -39,7 +39,7 @@
 | `familias/{token}/pessoas/{codigo}` | `nome, nomeNaPlanilha, nomeAnterior?, tipo: 'adulto'\|'crianca', presenca: 'aguardando'\|'confirmado'\|'nao', situacao: 'aprovada'\|'pendente'\|'recusada', removida: boolean` | quem sabe o token; noivos; portaria | noivos; convidado (limitado) |
 | `privado/{codigoFamilia}` | `token, telefone?, convidadoDe?, mesa?` | noivos | noivos |
 | `ingressos/{ingressoId}` | `token, nomeFamilia, mesa?, entraram: number, primeiraEntrada?: Timestamp` | noivos, portaria | noivos; portaria (só `entraram`, `primeiraEntrada`) |
-| `presentes/{id}` | `titulo, tipo: 'item'\|'cota', quantidade, valorCota?, link?, ativo` | todos | noivos |
+| `presentes/{id}` | `titulo, tipo: 'item'\|'cota', quantidade, valor? (preço de referência), valorCota?, valorAtualizadoEm?, link? (https, ex.: Mercado Livre), imagem? (https, mlstatic.com), ativo` | todos | noivos |
 | `presentes/{id}/vagas/{n}` | `ocupada: true` | todos | cria: convidado; apaga: noivos |
 | `familias/{token}/reservas/{presenteId_n}` | `presenteId, vaga, nomeConvidado, pago: boolean, criadoEm` | quem sabe o token; noivos | cria: convidado; altera e apaga: noivos |
 | `autorizados/{email}` | `papel: 'noivo'\|'portaria'` | o próprio e noivos | noivos (o primeiro é criado no console do Firebase) |

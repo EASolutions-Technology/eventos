@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { ouvirFamilias } from '../../data/familias'
 import { definirAtivo, liberar, liberarVaga, marcarPago, ouvirPresentes, ouvirReservasAdmin, salvarPresente, type PresenteComVagas, type ReservaLida } from '../../data/presentes'
 import type { ItemLista } from '../../domain/lista'
-import { linkSeguro, validarPresente, vagasLivres, type DadosPresente } from '../../domain/presentes'
+import { imagemSegura, lerValor, linkSeguro, rotuloLoja, validarPresente, vagasLivres, type DadosPresente } from '../../domain/presentes'
 import Acesso from './Acesso'
 
 function Painel() {
@@ -14,25 +14,45 @@ function Painel() {
   const [titulo, setTitulo] = useState('')
   const [tipo, setTipo] = useState<'item' | 'cota'>('item')
   const [quantidade, setQuantidade] = useState('1')
-  const [valor, setValor] = useState('')
+  const [valorTotal, setValorTotal] = useState('')
+  const [valorCota, setValorCota] = useState('')
+  const [cotaManual, setCotaManual] = useState(false)
   const [link, setLink] = useState('')
+  const [imagem, setImagem] = useState('')
+  const [fotoFalhou, setFotoFalhou] = useState(false)
 
   useEffect(() => ouvirPresentes({ todos: true }, setPresentes, () => setErro('Não foi possível carregar os presentes.')), [])
   useEffect(() => ouvirReservasAdmin(setReservas, () => setReservas([])), [])
   useEffect(() => ouvirFamilias(setFamilias, () => {}), [])
   const nomeDe = useMemo(() => new Map(familias.map((f) => [f.token, f.nome])), [familias])
 
+  // Sugestão para cota: valor de referência dividido pela quantidade (o noivo pode trocar).
+  const sugestaoCota = useMemo(() => {
+    const total = lerValor(valorTotal)
+    const qtd = Number(quantidade)
+    if (tipo !== 'cota' || total === undefined || Number.isNaN(total) || !(qtd >= 1)) return ''
+    return String(Math.round((total / qtd) * 100) / 100).replace('.', ',')
+  }, [tipo, valorTotal, quantidade])
+  const valorCotaMostrado = cotaManual ? valorCota : sugestaoCota
+  const imagemValida = imagemSegura(imagem.trim())
+
   function limpar() {
-    setEditando(undefined); setTitulo(''); setTipo('item'); setQuantidade('1'); setValor(''); setLink('')
+    setEditando(undefined); setTitulo(''); setTipo('item'); setQuantidade('1'); setValorTotal(''); setValorCota('')
+    setCotaManual(false); setLink(''); setImagem(''); setFotoFalhou(false); setErro('')
   }
 
   async function enviar() {
+    const total = lerValor(valorTotal)
+    const cota = tipo === 'cota' ? lerValor(valorCotaMostrado) : undefined
+    if (Number.isNaN(total) || Number.isNaN(cota)) return setErro('Digite os valores só com números, por exemplo 1.234,56.')
     const dados: DadosPresente = {
       titulo: titulo.trim(), tipo, quantidade: tipo === 'item' ? 1 : Number(quantidade),
-      ...(tipo === 'cota' && valor.trim() ? { valorCota: Number(valor.replace(',', '.')) } : {}),
+      ...(total !== undefined ? { valor: total } : {}),
+      ...(cota !== undefined ? { valorCota: cota } : {}),
       ...(link.trim() ? { link: link.trim() } : {}),
+      ...(imagem.trim() ? { imagem: imagem.trim() } : {}),
     }
-    const erros = validarPresente(dados)
+    const erros = validarPresente(dados, { novo: !editando })
     if (erros.length) return setErro(erros[0])
     setErro('')
     try {
@@ -54,7 +74,9 @@ function Painel() {
 
   function editar(p: PresenteComVagas) {
     setEditando(p.id); setTitulo(p.titulo); setTipo(p.tipo); setQuantidade(String(p.quantidade))
-    setValor(p.valorCota !== undefined ? String(p.valorCota) : ''); setLink(p.link ?? '')
+    setValorTotal(p.valor !== undefined ? String(p.valor).replace('.', ',') : '')
+    setValorCota(p.valorCota !== undefined ? String(p.valorCota).replace('.', ',') : ''); setCotaManual(p.valorCota !== undefined)
+    setLink(p.link ?? ''); setImagem(p.imagem ?? ''); setFotoFalhou(false)
   }
 
   return (
@@ -84,20 +106,34 @@ function Painel() {
             </select>
           </div>
           {tipo === 'cota' && (
-            <div className="painel__grade-2">
-              <div className="campo">
-                <label htmlFor="pr-qtd">Quantidade de cotas</label>
-                <input id="pr-qtd" type="number" min={1} max={100} value={quantidade} onChange={(e) => setQuantidade(e.target.value)} />
-              </div>
-              <div className="campo">
-                <label htmlFor="pr-valor">Valor da cota (R$)</label>
-                <input id="pr-valor" inputMode="decimal" value={valor} onChange={(e) => setValor(e.target.value)} />
-              </div>
+            <div className="campo">
+              <label htmlFor="pr-qtd">Quantidade de cotas</label>
+              <input id="pr-qtd" type="number" min={1} max={100} value={quantidade} onChange={(e) => setQuantidade(e.target.value)} />
+            </div>
+          )}
+          <div className="campo">
+            <label htmlFor="pr-valor-ref">Valor de referência (R$)</label>
+            <input id="pr-valor-ref" inputMode="decimal" value={valorTotal} placeholder="Ex.: 1.234,56" onChange={(e) => setValorTotal(e.target.value)} />
+            <p className="importar__meta">Preço do produto inteiro, só como referência: o convidado é avisado para conferir na loja.</p>
+          </div>
+          {tipo === 'cota' && (
+            <div className="campo">
+              <label htmlFor="pr-valor">Valor da cota (R$)</label>
+              <input id="pr-valor" inputMode="decimal" value={valorCotaMostrado} onChange={(e) => { setCotaManual(true); setValorCota(e.target.value) }} />
+              {!cotaManual && sugestaoCota && <p className="importar__meta">Sugestão: valor de referência dividido pela quantidade. Você pode trocar.</p>}
             </div>
           )}
           <div className="campo">
             <label htmlFor="pr-link">Link da loja (https://)</label>
             <input id="pr-link" value={link} onChange={(e) => setLink(e.target.value)} />
+            {link.trim() && linkSeguro(link) && <p className="importar__meta">O botão para o convidado vai dizer: {rotuloLoja(link)}.</p>}
+          </div>
+          <div className="campo">
+            <label htmlFor="pr-imagem">Endereço da imagem</label>
+            <input id="pr-imagem" value={imagem} placeholder="https://http2.mlstatic.com/…" onChange={(e) => { setImagem(e.target.value); setFotoFalhou(false) }} />
+            <p className="importar__meta">No anúncio do Mercado Livre, clique com o botão direito na foto e escolha “Copiar endereço da imagem”.</p>
+            {imagemValida && !fotoFalhou && <img className="presentes-admin__previa" src={imagemValida} alt="Prévia da imagem" loading="lazy" onError={() => setFotoFalhou(true)} />}
+            {imagemValida && fotoFalhou && <p role="status">Não foi possível carregar esta imagem. Confira o endereço.</p>}
           </div>
           <div className="convidados__acoes">
             <button type="submit">{editando ? 'Salvar alterações' : 'Adicionar presente'}</button>
@@ -125,8 +161,14 @@ function Painel() {
                       {p.tipo === 'cota' ? `Cota · ${p.quantidade} no total` : 'Item'} · {vagasLivres(p, p.ocupadas).length} livres
                       {!p.ativo && ' · escondido dos convidados'}
                       {p.link && !linkSeguro(p.link) && ' · link inválido'}
+                      {p.valor ? ` · R$ ${p.valor.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}` : ''}
                     </p>
                   </div>
+                  {(!p.imagem || !p.link || !p.valor) && (
+                    <p className="convidados__aviso">
+                      Falta: {[!p.imagem && 'sem foto', !p.link && 'sem link', !p.valor && 'sem valor'].filter(Boolean).join(', ')}.
+                    </p>
+                  )}
                   <div className="convidados__acoes">
                     <button type="button" className="botao--secundario" onClick={() => editar(p)}>Editar</button>
                     <button type="button" className="confirmacao__discreto" onClick={() => agir(() => definirAtivo(p.id, !p.ativo))}>{p.ativo ? 'Desativar' : 'Ativar'}</button>
