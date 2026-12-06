@@ -106,3 +106,24 @@ input, textarea { font: inherit; padding: 0.6rem 0.75rem; min-height: 44px; bord
 .convidados__acoes { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .convidados__acoes a.botao { display: inline-flex; align-items: center; text-decoration: none; }
 .evento__foto { display: block; max-width: 16rem; height: auto; margin-bottom: 0.5rem; border-radius: 6px; }
+
+/* ---------- Confirmação ---------- */
+.confirmacao { padding-top: 2rem; display: grid; gap: 1rem; }
+.confirmacao h2 { font-size: 1.75rem; }
+.confirmacao__lista { list-style: none; margin: 0; padding: 0; }
+.confirmacao__pessoa { display: grid; gap: 0.6rem; padding: 1rem 0; border-top: 1px solid var(--linha); }
+.confirmacao__nome { font-size: 1.15rem; }
+.confirmacao__nome em { color: var(--tinta-suave); font-style: normal; font-size: 0.95rem; }
+.confirmacao__botoes { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.confirmacao__resposta { min-width: 6rem; background: transparent; color: var(--destaque); }
+.confirmacao__resposta[aria-pressed='true'] { background: var(--destaque); color: var(--destaque-texto); }
+.confirmacao__discreto { background: transparent; color: var(--tinta-suave); border-color: var(--linha); font-weight: 400; }
+.confirmacao__editar { display: grid; gap: 0.5rem; }
+.confirmacao__estado { margin: 0; color: var(--tinta-suave); }
+.confirmacao__encerrado { margin: 0; padding: 0.75rem 1rem; border-left: 3px solid var(--destaque); background: var(--papel); }
+.confirmacao__nova { display: grid; gap: 0.6rem; padding-top: 1.5rem; border-top: 1px solid var(--linha); }
+.confirmacao__nova p { margin: 0; color: var(--tinta-suave); }
+.confirmacao__tipo { display: flex; gap: 1.25rem; }
+.confirmacao__tipo label { display: inline-flex; gap: 0.4rem; align-items: center; min-height: 44px; }
+.confirmacao__invalido { font-size: 1.2rem; padding-top: 3rem; }
+button:disabled { opacity: 0.55; cursor: progress; }

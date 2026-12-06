@@ -89,3 +89,6 @@ export async function trocarLink(token: string): Promise<string> {
   await gravar([...mudou(p2, p3, 'pessoas'), ...mudou(r2, r3, 'reservas')])
   return novo
 }
+
+// Funções do convidado ficam em ./convidado (a tela do convidado não carrega o código do painel).
+export { responder, corrigirNome, pedirPessoa } from './convidado'

@@ -24,8 +24,10 @@ service cloud.firestore {
     }
     // Sem dataLimite (ou nula) não há prazo. Vale só para respostas sobre pessoas.
     function dentroDoPrazo() {
-      let limite = get(/databases/$(database)/documents/config/publico).data.get('dataLimite', null);
-      return limite == null || request.time < limite;
+      let caminho = /databases/$(database)/documents/config/publico;
+      return !exists(caminho)
+        || get(caminho).data.get('dataLimite', null) == null
+        || request.time < get(caminho).data.get('dataLimite', null);
     }
     function nomeOk(n) {
       return n is string && n.size() <= 80 && n.trim().size() > 0;

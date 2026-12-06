@@ -1,4 +1,5 @@
 import { HashRouter, Route, Routes } from 'react-router-dom'
+import Confirmacao from './paginas/convidado/Confirmacao'
 import Inicio from './paginas/convidado/Inicio'
 import type { ConfigPublica } from './domain/tipos'
 
@@ -15,6 +16,7 @@ export default function App() {
   return (
     <HashRouter>
       <Routes>
+        <Route path="/c/:token" element={<Confirmacao />} />
         <Route path="*" element={<Inicio config={configExemplo} />} />
       </Routes>
     </HashRouter>

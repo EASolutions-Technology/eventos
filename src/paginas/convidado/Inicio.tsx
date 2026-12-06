@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { faltam } from '../../domain/contagem'
 import type { ConfigPublica } from '../../domain/tipos'
 
@@ -13,9 +14,10 @@ const formatarData = (aaaammdd: string): string =>
 interface Props {
   config: ConfigPublica
   agora?: Date
+  children?: ReactNode
 }
 
-export default function Inicio({ config, agora = new Date() }: Props) {
+export default function Inicio({ config, agora = new Date(), children }: Props) {
   const igrejaDia = config.igrejaData.slice(0, 10)
   const igrejaHora = config.igrejaData.slice(11, 16)
   const c = faltam({ data: igrejaDia, hora: igrejaHora }, agora)
@@ -76,6 +78,7 @@ export default function Inicio({ config, agora = new Date() }: Props) {
           </ol>
         </section>
       )}
+      {children}
     </main>
   )
 }

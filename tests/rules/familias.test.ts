@@ -192,6 +192,18 @@ describe('família desativada', () => {
   })
 })
 
+describe('config e pedidos repetidos', () => {
+  it('sem config/publico a escrita do convidado continua permitida (sem prazo)', async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => deleteDoc(doc(ctx.firestore(), 'config/publico')))
+    await assertSucceeds(updateDoc(pessoaRef(anon()), { presenca: 'confirmado' }))
+  })
+  it('regravar o mesmo pedido, com o mesmo código, é aceito', async () => {
+    const pedido = { nome: 'Gui Teste', tipo: 'adulto', presenca: 'confirmado', situacao: 'pendente', removida: false, origem: 'portal' }
+    await assertSucceeds(setDoc(pessoaRef(anon(), novoId), pedido))
+    await assertSucceeds(setDoc(pessoaRef(anon(), novoId), pedido))
+  })
+})
+
 describe('data limite', () => {
   it('sem dataLimite a escrita é permitida (já coberto acima)', async () => {
     await assertSucceeds(updateDoc(pessoaRef(anon()), { presenca: 'confirmado' }))

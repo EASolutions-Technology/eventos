@@ -1,6 +1,6 @@
 import { initializeApp } from 'firebase/app'
 import { connectAuthEmulator, getAuth } from 'firebase/auth'
-import { connectFirestoreEmulator, getFirestore } from 'firebase/firestore'
+import { connectFirestoreEmulator, getFirestore, setLogLevel } from 'firebase/firestore'
 
 // Valores vêm do .env.local (nunca no repositório). Veja .env.example na Tarefa 10.
 const app = initializeApp({
@@ -11,7 +11,10 @@ const app = initializeApp({
 })
 
 export const db = getFirestore(app)
-export const auth = getAuth(app)
+// No modo demonstração não há chaves do Firebase: getAuth falharia.
+export const auth = import.meta.env.VITE_DEMO === '1' ? (null as never) : getAuth(app)
+
+if (import.meta.env.PROD) setLogLevel('silent') // o SDK escreveria caminhos com o token no console
 
 if (import.meta.env.VITE_EMULADOR === '1') {
   connectFirestoreEmulator(db, '127.0.0.1', 8080)
