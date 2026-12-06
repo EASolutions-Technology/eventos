@@ -5,6 +5,7 @@ import { filtrarLista, type ItemLista } from '../../domain/lista'
 import { resumir } from '../../domain/resumo'
 import type { Presenca as RespostaPresenca } from '../../domain/tipos'
 import Acesso from './Acesso'
+import Filtros from './Filtros'
 
 const RESPOSTAS: { rotulo: string; valor: RespostaPresenca }[] = [
   { rotulo: 'Vai', valor: 'confirmado' },
@@ -110,7 +111,7 @@ function Painel() {
         {geral.criancasSemIdade > 0 && <p className="convidados__aviso">{plural(geral.criancasSemIdade, 'criança', 'crianças')} sem idade informada</p>}
       </section>
 
-      <section className="painel__filtros" aria-label="Filtros de presença">
+      <Filtros rotulo="Filtros de presença" ativos={[busca.trim() !== '', grupo !== 'todos', status !== 'todos'].filter(Boolean).length}>
         <div className="painel__filtros-linha">
           <div className="painel__busca">
             <label htmlFor="busca-presenca">Buscar</label>
@@ -156,7 +157,7 @@ function Painel() {
             ))}
           </div>
         </div>
-      </section>
+      </Filtros>
 
       {erro && <p role="alert">{erro}</p>}
       {itens === null && !erro && <p role="status" className="estado-carregando">Carregando…</p>}

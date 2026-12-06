@@ -74,12 +74,15 @@ describe('Importar: prévia', () => {
   })
   it('a busca filtra por nome de pessoa ou de família, sem acento', async () => {
     await escolher()
+    fireEvent.click(screen.getByRole('button', { name: /^Filtros/ }))
     fireEvent.change(screen.getByLabelText('Buscar na prévia'), { target: { value: 'souza' } })
     expect(screen.queryByText('Família Silva')).toBeNull()
     expect(screen.getAllByText(/Carla Souza/).length).toBeGreaterThan(0)
   })
   it('os filtros mostram a contagem e separam novas, alteradas e iguais', async () => {
     await escolher()
+    expect(screen.queryByRole('button', { name: /Todas \(3\)/ })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: /^Filtros/ }))
     expect(screen.getByRole('button', { name: /Todas \(3\)/ })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Novas \(3\)/ })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Alteradas \(0\)/ })).toBeInTheDocument()
@@ -198,6 +201,7 @@ describe('Importar: modo "Substituir tudo"', () => {
     m.carregarEstado.mockResolvedValue(comDados())
     await escolher()
     fireEvent.click(screen.getByRole('radio', { name: /Substituir tudo/ }))
+    fireEvent.click(await screen.findByRole('button', { name: /^Filtros/ }))
     expect(await screen.findByRole('button', { name: /Novas \(3\)/ })).toBeInTheDocument()
   })
   it('voltar para "Atualizar" some com o aviso e libera o botão sem a caixa', async () => {

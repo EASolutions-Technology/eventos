@@ -42,7 +42,21 @@ describe('Convidados', () => {
   })
   it('busca ignora acentos', () => {
     render(<Convidados />)
+    fireEvent.click(screen.getByRole('button', { name: /^Filtros/ }))
     fireEvent.change(screen.getByLabelText('Buscar'), { target: { value: 'erico' } })
+    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['Érico'])
+  })
+  it('filtros começam recolhidos; recolher de novo mantém o filtro e mostra quantos estão ativos', () => {
+    render(<Convidados />)
+    const alternar = screen.getByRole('button', { name: /^Filtros/ })
+    expect(alternar).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByLabelText('Buscar')).toBeNull()
+    fireEvent.click(alternar)
+    expect(alternar).toHaveAttribute('aria-expanded', 'true')
+    fireEvent.change(screen.getByLabelText('Buscar'), { target: { value: 'erico' } })
+    fireEvent.click(alternar)
+    expect(screen.queryByLabelText('Buscar')).toBeNull()
+    expect(alternar).toHaveTextContent('1 ativo')
     expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['Érico'])
   })
   it('WhatsApp com telefone vai para o número; sem telefone abre sem destinatário', () => {

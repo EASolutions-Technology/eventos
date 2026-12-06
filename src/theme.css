@@ -1437,6 +1437,69 @@ p[role='alert'] {
   margin-right: 0.25rem;
 }
 
+.filtros {
+  padding: 0.3rem;
+  gap: 0;
+}
+
+.filtros--aberto {
+  gap: 0.6rem;
+  padding-bottom: 1.15rem;
+}
+
+.filtros__conteudo {
+  display: grid;
+  gap: 0.95rem;
+  padding: 0 0.95rem;
+}
+
+button.filtros__alternar {
+  justify-content: flex-start;
+  width: 100%;
+  padding: 0.55rem 0.95rem;
+  background: transparent;
+  border-color: transparent;
+  color: var(--tinta);
+  font-weight: 600;
+}
+
+button.filtros__alternar:hover:not(:disabled) {
+  background: var(--papel-suave);
+  border-color: transparent;
+  color: var(--tinta);
+}
+
+.filtros__ativos {
+  color: var(--acento);
+  font-size: 0.84rem;
+  font-weight: 500;
+}
+
+.filtros__ativos::before {
+  content: '· ';
+}
+
+.filtros__seta {
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-left: auto;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: translateY(-2px) rotate(45deg);
+  transition: transform 160ms ease;
+}
+
+.filtros--aberto .filtros__seta {
+  transform: translateY(2px) rotate(-135deg);
+}
+
+.filtros .importar__controles {
+  padding: 0;
+  background: none;
+  border: 0;
+  box-shadow: none;
+}
+
 .painel__vazio {
   background: var(--papel);
   border: 1px dashed var(--linha-forte);

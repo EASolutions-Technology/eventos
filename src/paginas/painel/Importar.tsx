@@ -6,6 +6,7 @@ import type { EstadoAtual, FamiliaPrevia, PlanoImportacao } from '../../domain/i
 import { igual, planejarImportacao, planejarSubstituicao } from '../../domain/importacao'
 import { novoToken } from '../../domain/token'
 import { lerPlanilha } from '../../planilha/ler'
+import Filtros from './Filtros'
 
 type Etapa = 'inicio' | 'lendo' | 'previa' | 'gravando' | 'pronto' | 'falhou'
 type Filtro = 'todas' | 'nova' | 'alterada' | 'igual'
@@ -272,30 +273,32 @@ export default function Importar() {
 
           {plano.familias.length > 0 && (
             <section className="importar__previa" aria-label="Famílias na planilha">
-              <div className="importar__controles">
-                <div className="painel__busca">
-                  <label htmlFor="busca-previa">Buscar na prévia</label>
-                  <input id="busca-previa" type="search" placeholder="Nome da família ou convidado" value={busca} onChange={(e) => setBusca(e.target.value)} />
+              <Filtros rotulo="Filtros da prévia" ativos={[busca.trim() !== '', filtro !== 'todas'].filter(Boolean).length}>
+                <div className="importar__controles">
+                  <div className="painel__busca">
+                    <label htmlFor="busca-previa">Buscar na prévia</label>
+                    <input id="busca-previa" type="search" placeholder="Nome da família ou convidado" value={busca} onChange={(e) => setBusca(e.target.value)} />
+                  </div>
+                  <div className="confirmacao__grupo-rsvp" role="group" aria-label="Filtrar famílias">
+                    {([
+                      ['todas', `Todas (${contagens.todas})`],
+                      ['nova', `Novas (${contagens.nova})`],
+                      ['alterada', `Alteradas (${contagens.alterada})`],
+                      ['igual', `Iguais (${contagens.igual})`],
+                    ] as const).map(([valor, rotulo]) => (
+                      <button
+                        key={valor}
+                        type="button"
+                        className="confirmacao__resposta"
+                        aria-pressed={filtro === valor}
+                        onClick={() => setFiltro(valor)}
+                      >
+                        {rotulo}
+                      </button>
+                    ))}
+                  </div>
                 </div>
-                <div className="confirmacao__grupo-rsvp" role="group" aria-label="Filtrar famílias">
-                  {([
-                    ['todas', `Todas (${contagens.todas})`],
-                    ['nova', `Novas (${contagens.nova})`],
-                    ['alterada', `Alteradas (${contagens.alterada})`],
-                    ['igual', `Iguais (${contagens.igual})`],
-                  ] as const).map(([valor, rotulo]) => (
-                    <button
-                      key={valor}
-                      type="button"
-                      className="confirmacao__resposta"
-                      aria-pressed={filtro === valor}
-                      onClick={() => setFiltro(valor)}
-                    >
-                      {rotulo}
-                    </button>
-                  ))}
-                </div>
-              </div>
+              </Filtros>
 
               <div className="importar__familias">
                 {visiveis.map((f) => (

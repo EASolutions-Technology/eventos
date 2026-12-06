@@ -81,6 +81,7 @@ describe('Presença', () => {
   })
   it('busca por nome sem acento', () => {
     render(<Presenca />)
+    fireEvent.click(screen.getByRole('button', { name: /^Filtros/ }))
     fireEvent.change(screen.getByLabelText('Buscar'), { target: { value: 'beto' } })
     expect(screen.queryByText('Ana Maria')).toBeNull()
     expect(screen.getByText('Beto Solo')).toBeInTheDocument()

@@ -5,6 +5,7 @@ import { filtrarLista, type ItemLista } from '../../domain/lista'
 import { linkFamilia, linkWhatsApp, montarMensagem } from '../../domain/links'
 import type { Pessoa } from '../../domain/tipos'
 import Acesso from './Acesso'
+import Filtros from './Filtros'
 
 const base = () => window.location.origin + window.location.pathname
 type FiltroStatus = 'todos' | 'confirmado' | 'nao' | 'aguardando' | 'pendentes'
@@ -163,7 +164,7 @@ function Lista() {
         )}
       </div>
 
-      <section className="painel__filtros" aria-label="Filtros de convidados">
+      <Filtros rotulo="Filtros de convidados" ativos={[busca.trim() !== '', grupo !== 'todos', status !== 'todos', composicao !== 'todos'].filter(Boolean).length}>
         <div className="painel__filtros-linha">
           <div className="painel__busca">
             <label htmlFor="busca-convidados">Buscar</label>
@@ -217,7 +218,7 @@ function Lista() {
             ))}
           </div>
         </div>
-      </section>
+      </Filtros>
 
       {erro && <p role="alert">{erro}</p>}
       {itens === null && !erro && <p role="status" className="estado-carregando">Carregando…</p>}
