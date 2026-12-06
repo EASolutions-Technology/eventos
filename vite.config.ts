@@ -55,6 +55,8 @@ export default defineConfig(({ mode }) => {
               // painel e portaria (exceljs, leitor de QR) não precisam ser baixados na instalação do convidado
               globIgnores: ['**/Painel-*.js', '**/Portaria-*.js', '**/exceljs-*.js', '**/zxing-*.js'],
               navigateFallback: 'index.html',
+              // login do Firebase servido pelo próprio domínio (vercel.json): nunca responder com o app
+              navigateFallbackDenylist: [/^\/__\//],
               runtimeCaching: [
                 {
                   urlPattern: ({ url, sameOrigin }) => sameOrigin && /\/assets\/(Painel|Portaria|exceljs|zxing)-.*\.js$/.test(url.pathname),

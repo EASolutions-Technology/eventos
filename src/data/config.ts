@@ -7,6 +7,11 @@ export interface CamposEvento {
   pixChave: string
   pixNome: string
   dataLimite: Date | null // null apaga
+  igrejaNome: string
+  igrejaEndereco: string
+  festaLocal: string
+  festaEndereco: string
+  horaCivil: string // HH:MM, vazio apaga
 }
 
 export async function lerEvento(): Promise<Partial<CamposEvento> & { igrejaData?: string }> {
@@ -20,10 +25,15 @@ export async function lerEvento(): Promise<Partial<CamposEvento> & { igrejaData?
     pixNome: d.pixNome ?? '',
     dataLimite: d.dataLimite ? (d.dataLimite as Timestamp).toDate() : null,
     igrejaData: d.igrejaData,
+    igrejaNome: d.igrejaNome ?? '',
+    igrejaEndereco: d.igrejaEndereco ?? '',
+    festaLocal: d.festaLocal ?? '',
+    festaEndereco: d.festaEndereco ?? '',
+    horaCivil: d.horaCivil ?? '',
   }
 }
 
-/** Grava só os campos do portal. Os que vêm da planilha nunca são enviados. */
+/** Grava mensagem, foto, Pix, prazo e locais. Datas e roteiro só mudam pela planilha (aba Portal). */
 export async function salvarEvento(c: CamposEvento): Promise<void> {
   const vazio = (v: string) => (v.trim() ? v.trim() : deleteField())
   await setDoc(
@@ -34,6 +44,11 @@ export async function salvarEvento(c: CamposEvento): Promise<void> {
       pixChave: vazio(c.pixChave),
       pixNome: vazio(c.pixNome),
       dataLimite: c.dataLimite ? Timestamp.fromDate(c.dataLimite) : null,
+      igrejaNome: vazio(c.igrejaNome),
+      igrejaEndereco: vazio(c.igrejaEndereco),
+      festaLocal: vazio(c.festaLocal),
+      festaEndereco: vazio(c.festaEndereco),
+      horaCivil: vazio(c.horaCivil),
     },
     { merge: true },
   )

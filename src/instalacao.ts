@@ -28,7 +28,7 @@ export function abertoComoApp(): boolean {
   }
 }
 
-const ehIOS = () =>
+export const ehIOS = () =>
   /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
 
 /**

@@ -418,6 +418,33 @@ describe('prévia detalhada', () => {
   })
 })
 
+describe('evento quando a planilha não tem aba Portal', () => {
+  it('primeira importação (sem config): grava as datas padrão e avisa', () => {
+    const p = planejarImportacao(base, vazio(), undefined, gerar)
+    expect(p.eventoAlterado).toBe(true)
+    const cfg = p.operacoes.find((o) => o.caminho === 'config/publico')!
+    expect(cfg.dados).toMatchObject({ dataCivil: '2028-10-21', igrejaData: '2028-10-28T11:00:00-03:00', festaHora: '12:00', mensagem: '' })
+    expect(p.avisos.join(' ')).toMatch(/aba Portal/i)
+  })
+  it('com evento já gravado, não mexe em nada do evento', () => {
+    const b = new Banco()
+    importar(b, base)
+    b.docs.set('config/publico', { ...b.docs.get('config/publico')!, igrejaNome: 'Igreja Teste', roteiro: [{ hora: '11:00', texto: 'x' }] })
+    const p = planejarImportacao(base, b.paraEstado(), undefined, gerar)
+    expect(p.eventoAlterado).toBe(false)
+    expect(p.operacoes).toEqual([])
+  })
+  it('evento da planilha sem roteiro (sem coluna "Mostrar no site") não apaga o roteiro gravado', () => {
+    const b = new Banco()
+    importar(b, base)
+    b.docs.set('config/publico', { ...b.docs.get('config/publico')!, roteiro: [{ hora: '11:00', texto: 'Cerimônia' }] })
+    const { roteiro: _r, ...semRoteiro } = evento
+    const p = planejarImportacao(base, b.paraEstado(), semRoteiro as never, gerar)
+    expect(p.operacoes.find((o) => o.caminho === 'config/publico')?.apagarCampos ?? []).not.toContain('roteiro')
+    expect(b.docs.get('config/publico')).toMatchObject({ roteiro: [{ hora: '11:00', texto: 'Cerimônia' }] })
+  })
+})
+
 describe('substituir a importação anterior', () => {
   const antigas = [
     linha(5, 'C0001', 'F001', 'Ana Antiga', { familia: 'Grupo Velho', telefone: '11900000001' }),

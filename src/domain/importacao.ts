@@ -123,6 +123,14 @@ export interface PlanoImportacao {
   removidasDetalhe: { codigo: string; nome: string; familia: string }[]
 }
 
+/** Datas do casamento, usadas se a planilha não tiver aba Portal na primeira importação. */
+export const EVENTO_PADRAO: Partial<ConfigPublica> = {
+  dataCivil: '2028-10-21',
+  igrejaData: '2028-10-28T11:00:00-03:00',
+  festaHora: '12:00',
+  roteiro: [],
+}
+
 const RE_COD = /^C\d{4}$/
 const RE_FAM = /^F\d{3}$/
 
@@ -426,17 +434,23 @@ export function planejarImportacao(
     if (removeu) plano.removidas.push(codigo)
   }
 
-  // evento: só os campos que a planilha manda
-  if (evento) {
+  // evento: só os campos que a planilha manda. Sem aba Portal: usa as datas padrão só na primeira
+  // importação (depois o evento fica como está e é editado no painel).
+  const eventoUsado = evento ?? (atual.config ? undefined : EVENTO_PADRAO)
+  if (!evento && !atual.config) {
+    avisos.push('A planilha não tem a aba Portal: usei as datas padrão (civil 21/10/2028, igreja 28/10/2028 às 11:00, festa às 12:00). O nome e o endereço dos locais ficam em Evento, no painel.')
+  }
+  if (eventoUsado) {
     const desejado: Record<string, unknown> = {
-      dataCivil: evento.dataCivil, horaCivil: evento.horaCivil, igrejaData: evento.igrejaData,
-      igrejaNome: evento.igrejaNome, igrejaEndereco: evento.igrejaEndereco, festaHora: evento.festaHora,
-      festaLocal: evento.festaLocal, festaEndereco: evento.festaEndereco, roteiro: evento.roteiro ?? [],
+      dataCivil: eventoUsado.dataCivil, horaCivil: eventoUsado.horaCivil, igrejaData: eventoUsado.igrejaData,
+      igrejaNome: eventoUsado.igrejaNome, igrejaEndereco: eventoUsado.igrejaEndereco, festaHora: eventoUsado.festaHora,
+      festaLocal: eventoUsado.festaLocal, festaEndereco: eventoUsado.festaEndereco, roteiro: eventoUsado.roteiro,
     }
     const cfg = atual.config as Record<string, unknown> | null
     const dados: Record<string, unknown> = {}
     const apagar: string[] = []
     for (const [k, v] of Object.entries(desejado)) {
+      if (k === 'roteiro' && v === undefined) continue // sem a coluna "Mostrar no site": não mexe no roteiro
       if (v !== undefined && !igual(v, cfg?.[k])) dados[k] = v
       if (v === undefined && cfg?.[k] !== undefined) apagar.push(k)
     }
@@ -547,4 +561,91 @@ export function planejarSubstituicao(
     },
   }
   return plano
+}
+
+const norm = (t: string) =>
+  t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim()
+const numeroDe = (codigo: string, prefixo: string) => {
+  const m = new RegExp(`^${prefixo}(\\d+)$`).exec(codigo)
+  return m ? Number(m[1]) : 0
+}
+
+/**
+ * Dá códigos às linhas de uma planilha "crua" (sem colunas de código), sem precisar prepará-la.
+ * Quem já existe no portal é reconhecido pelo nome + grupo (ou só pelo nome, se for único) e
+ * mantém o código e a resposta; quem é novo recebe o próximo código livre. Linhas que já têm
+ * código não são mexidas. Códigos de pessoas removidas nunca são reaproveitados.
+ */
+export function atribuirCodigos(
+  linhas: LinhaPlanilha[],
+  atual: EstadoAtual,
+): { linhas: LinhaPlanilha[]; novos: number; reaproveitados: number } {
+  // pessoas que vieram da planilha, uma cópia por código (a que não foi movida)
+  const existentes = new Map<string, { codigo: string; nome: string; grupo: string; familia: string }>()
+  for (const f of atual.familias) {
+    for (const p of f.pessoas) {
+      if (p.origem === 'portal') continue
+      const antiga = existentes.get(p.codigo)
+      if (antiga && p.movidaPara) continue
+      existentes.set(p.codigo, { codigo: p.codigo, nome: norm(p.nomeNaPlanilha ?? p.nome), grupo: norm(f.nome), familia: f.codigo })
+    }
+  }
+  let maxC = 0
+  let maxF = 0
+  for (const f of atual.familias) {
+    maxF = Math.max(maxF, numeroDe(f.codigo, 'F'))
+    for (const p of f.pessoas) maxC = Math.max(maxC, numeroDe(p.codigo, 'C'))
+  }
+  for (const l of linhas) {
+    maxC = Math.max(maxC, numeroDe(l.codigo, 'C'))
+    maxF = Math.max(maxF, numeroDe(l.codigoFamilia, 'F'))
+  }
+
+  const usados = new Set(linhas.map((l) => l.codigo).filter(Boolean))
+  const grupoDe = (l: LinhaPlanilha) => norm(l.familia ?? l.nome)
+  const resultado = linhas.map((l) => ({ ...l }))
+  const pendentes = resultado.filter((l) => !l.codigo && l.nome)
+  let reaproveitados = 0
+
+  // 1ª passada: nome + grupo
+  for (const l of pendentes) {
+    const achado = [...existentes.values()].find((e) => !usados.has(e.codigo) && e.nome === norm(l.nome) && e.grupo === grupoDe(l))
+    if (achado) {
+      l.codigo = achado.codigo
+      usados.add(achado.codigo)
+      reaproveitados++
+    }
+  }
+  // 2ª passada: só o nome, quando é único dos dois lados (a pessoa mudou de grupo)
+  for (const l of pendentes.filter((x) => !x.codigo)) {
+    const doMesmoNome = [...existentes.values()].filter((e) => !usados.has(e.codigo) && e.nome === norm(l.nome))
+    const linhasDoNome = pendentes.filter((x) => !x.codigo && norm(x.nome) === norm(l.nome))
+    if (doMesmoNome.length === 1 && linhasDoNome.length === 1) {
+      l.codigo = doMesmoNome[0].codigo
+      usados.add(l.codigo)
+      reaproveitados++
+    }
+  }
+  let novos = 0
+  for (const l of pendentes.filter((x) => !x.codigo)) {
+    l.codigo = `C${String(++maxC).padStart(4, '0')}`
+    novos++
+  }
+
+  // famílias: grupo existente pelo nome; sozinhos pela família onde a pessoa já estava
+  const porNome = new Map<string, string>()
+  for (const f of atual.familias.filter((x) => x.ativa)) porNome.set(norm(f.nome), f.codigo)
+  const doGrupo = new Map<string, string>()
+  for (const l of resultado) {
+    if (l.codigoFamilia || !l.nome) continue
+    const chave = l.familia ? `g:${norm(l.familia)}` : `s:${l.codigo}`
+    let codigoF = doGrupo.get(chave)
+    if (!codigoF) {
+      codigoF = l.familia ? porNome.get(norm(l.familia)) : existentes.get(l.codigo)?.familia
+      if (!codigoF) codigoF = `F${String(++maxF).padStart(3, '0')}`
+      doGrupo.set(chave, codigoF)
+    }
+    l.codigoFamilia = codigoF
+  }
+  return { linhas: resultado, novos, reaproveitados }
 }

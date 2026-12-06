@@ -22,7 +22,7 @@ export default function Acesso({ exigir, children }: { exigir: Papel | Papel[]; 
         <h1>Área dos noivos</h1>
         <p>Entre com a conta Google autorizada para gerenciar convidados, confirmações, presentes e portaria.</p>
         <button type="button" onClick={async () => setErro((await entrarComGoogle()) ?? '')}>Entrar com Google</button>
-        {erro && <p role="alert">{erro}</p>}
+        {(erro || sessao.erro) && <p role="alert">{erro || sessao.erro}</p>}
       </main>
     )
   }

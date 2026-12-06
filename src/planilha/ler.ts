@@ -90,7 +90,8 @@ export function converterHora(bruto: Valor): string | undefined {
 
 export interface PlanilhaLida {
   linhas: LinhaPlanilha[]
-  evento: Partial<ConfigPublica>
+  /** Ausente quando a planilha não tem aba Portal (o evento fica como está no portal). */
+  evento?: Partial<ConfigPublica>
   avisos: string[]
 }
 
@@ -129,37 +130,38 @@ export async function lerPlanilha(arquivo: ArrayBuffer): Promise<PlanilhaLida> {
     if (t) titulos.set(c, t)
   }
   const achar = (aceita: (t: string) => boolean) => [...titulos].find(([, t]) => aceita(t))?.[0]
-  const COL_CODIGO = achar((t) => t === 'codigo') ?? 15
-  const COL_COD_FAM = achar((t) => t === 'codigo da familia') ?? 16
+  // Só vale a coluna que tem o título certo (nada de posição fixa: o usuário põe colunas onde quiser).
+  const COL_CODIGO = achar((t) => t === 'codigo')
+  const COL_COD_FAM = achar((t) => t === 'codigo da familia')
   const colIdade = achar((t) => t.startsWith('idade'))
-  const COL_IDADE = colIdade ?? 17
+  const COL_GRUPO = achar((t) => t.startsWith('grupo do convite'))
+  const COL_IDADE = colIdade ?? 0
   const temColunaIdade = colIdade !== undefined
-  let idadeSemCabecalho = false
   for (let r = PRIMEIRA; r <= ULTIMA; r++) {
     const row = ws.getRow(r)
     const nome = texto(row.getCell(1).value)
-    const codigo = texto(row.getCell(COL_CODIGO).value)
+    const codigo = COL_CODIGO ? texto(row.getCell(COL_CODIGO).value) : ''
     if (!nome && !codigo) continue
     const mesa = mesaDe(row.getCell(12).value)
     const l: LinhaPlanilha = {
       linha: r,
       codigo,
-      codigoFamilia: texto(row.getCell(COL_COD_FAM).value),
+      codigoFamilia: COL_COD_FAM ? texto(row.getCell(COL_COD_FAM).value) : '',
       nome,
       adultos: numero(row.getCell(4).value),
       criancas: numero(row.getCell(5).value),
     }
     const extras: Partial<LinhaPlanilha> = {
-      familia: texto(row.getCell(3).value) || undefined,
+      // Com a coluna "Grupo do convite (mesmo link)", a família é o grupo do convite (quem não tem grupo
+      // fica com link individual). Sem ela, vale a coluna C (família / grupo).
+      familia: (COL_GRUPO ? texto(row.getCell(COL_GRUPO).value) : texto(row.getCell(3).value)) || undefined,
       convidadoDe: texto(row.getCell(2).value) || undefined,
       telefone: texto(row.getCell(7).value) || undefined,
       mesa: mesa.mesa,
       mesaProblema: mesa.problema,
     }
-    const bruto = row.getCell(COL_IDADE).value
-    if (!temColunaIdade) {
-      if (texto(bruto)) idadeSemCabecalho = true
-    } else {
+    const bruto = temColunaIdade ? row.getCell(COL_IDADE).value : null
+    if (temColunaIdade) {
       const t = texto(desembrulhar(bruto))
       const idade = interpretarIdade(t)
       if (idade === 'invalida') extras.idadeTexto = t
@@ -169,9 +171,10 @@ export async function lerPlanilha(arquivo: ArrayBuffer): Promise<PlanilhaLida> {
     linhas.push(l)
   }
 
-  const evento: Partial<ConfigPublica> = { roteiro: [] }
+  let evento: Partial<ConfigPublica> | undefined
   const portal = wb.getWorksheet('Portal')
   if (portal) {
+    evento = {}
     const p: Record<string, Valor> = {}
     portal.eachRow((row) => {
       const k = texto(row.getCell(1).value)
@@ -192,8 +195,10 @@ export async function lerPlanilha(arquivo: ArrayBuffer): Promise<PlanilhaLida> {
     }
   }
 
+  // Roteiro: só se a aba Portal existe e a aba "Roteiro do dia" tem a coluna "Mostrar no site" (E).
   const ro = wb.getWorksheet('Roteiro do dia')
-  if (ro) {
+  const temColunaRoteiro = !!ro && texto(ro.getRow(4).getCell(5).value).toLowerCase().includes('mostrar')
+  if (evento && ro && temColunaRoteiro) {
     const itens: { hora: string; texto: string }[] = []
     for (let r = 5; r <= ro.rowCount; r++) {
       const row = ro.getRow(r)
@@ -206,6 +211,5 @@ export async function lerPlanilha(arquivo: ArrayBuffer): Promise<PlanilhaLida> {
     evento.roteiro = itens
   }
 
-  if (idadeSemCabecalho) avisos.push('Há valores na coluna Q, mas ela não tem o título "Idade": as idades não foram lidas.')
   return { linhas, evento, avisos }
 }

@@ -25,7 +25,7 @@ describe('lerPlanilha (arquivo inventado)', () => {
       igrejaNome: 'Igreja Inventada',
       festaHora: '12:00',
     })
-    expect(evento.roteiro).toEqual([
+    expect(evento!.roteiro).toEqual([
       { hora: '11:00', texto: 'Cerimônia' },
       { hora: '13:30', texto: 'Valsa' },
     ])
@@ -87,5 +87,48 @@ describe('colunas achadas pelo título (layout do usuário)', () => {
     expect(linhas[1]).toMatchObject({ codigo: 'C0002', codigoFamilia: 'F001', criancas: 1, idade: 7 })
     expect(linhas[0].idade).toBeUndefined()
     expect(avisos).toEqual([])
+  })
+})
+
+describe('planilha original, sem preparação', () => {
+  async function original() {
+    const ExcelJS = (await import('exceljs')).default
+    const wb = new ExcelJS.Workbook()
+    const c = wb.addWorksheet('Convidados')
+    c.getRow(4).values = ['Nome / Família', 'Convidado de (noivos)', 'Família / grupo (mesa)', 'Adultos', 'Crianças', 'Total', 'Telefone / WhatsApp', 'x', 'x', 'x', 'x', 'Mesa', 'Obs', 'Tipo', 'Idade da criança (anos)']
+    c.getRow(5).values = ['Ana Teste', 'Alisson', 'Família Silva', 1, 0, 1]
+    c.getRow(6).values = ['Davi Teste', 'Thais', 'Família Silva', 0, 1, 1, null, null, null, null, null, null, null, null, 8]
+    const r = wb.addWorksheet('Roteiro do dia')
+    r.getRow(4).values = ['Horário', 'Momento', 'Responsável', 'Situação']
+    r.getRow(5).values = ['11:00', 'Cerimônia', '', '']
+    const buf = await wb.xlsx.writeBuffer()
+    return (buf as ArrayBuffer).slice(0)
+  }
+  it('lê as linhas sem código, a idade da coluna O, e não inventa evento nem roteiro', async () => {
+    const { linhas, evento, avisos } = await lerPlanilha(await original())
+    expect(linhas).toHaveLength(2)
+    expect(linhas[0]).toMatchObject({ codigo: '', codigoFamilia: '', nome: 'Ana Teste', familia: 'Família Silva' })
+    expect(linhas[1]).toMatchObject({ criancas: 1, idade: 8 })
+    expect(evento).toBeUndefined() // sem aba Portal
+    expect(avisos).toEqual([])
+  })
+})
+
+describe('coluna "Grupo do convite (mesmo link)"', () => {
+  async function comGrupo() {
+    const ExcelJS = (await import('exceljs')).default
+    const wb = new ExcelJS.Workbook()
+    const c = wb.addWorksheet('Convidados')
+    c.getRow(4).values = ['Nome', 'Convidado de', 'Família / grupo (mesa)', 'Adultos', 'Crianças', 'Total', 'Telefone', 'x', 'x', 'x', 'x', 'Mesa', 'Obs', 'Tipo', 'Idade da criança (anos)', 'Grupo do convite (mesmo link)']
+    c.getRow(5).values = ['Ana Teste', 'Alisson', 'Mesa dos Silva', 1, 0, 1, null, null, null, null, null, null, null, null, null, 'Ana Teste']
+    c.getRow(6).values = ['Bruno Teste', 'Alisson', 'Mesa dos Silva', 1, 0, 1, null, null, null, null, null, null, null, null, null, 'Ana Teste']
+    c.getRow(7).values = ['Carla Teste', 'Thais', 'Mesa dos Silva', 1, 0, 1] // sem grupo do convite: link individual
+    const buf = await wb.xlsx.writeBuffer()
+    return (buf as ArrayBuffer).slice(0)
+  }
+  it('a família é o grupo do convite, não a mesa; quem não tem grupo fica sozinho; a coluna P não vira código', async () => {
+    const { linhas } = await lerPlanilha(await comGrupo())
+    expect(linhas.map((l) => l.familia)).toEqual(['Ana Teste', 'Ana Teste', undefined])
+    expect(linhas.every((l) => l.codigo === '' && l.codigoFamilia === '')).toBe(true)
   })
 })

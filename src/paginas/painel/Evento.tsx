@@ -36,6 +36,11 @@ function Formulario() {
   const [pixNome, setPixNome] = useState('')
   const [limite, setLimite] = useState('')
   const [igrejaData, setIgrejaData] = useState('2028-10-28T11:00:00-03:00')
+  const [igrejaNome, setIgrejaNome] = useState('')
+  const [igrejaEndereco, setIgrejaEndereco] = useState('')
+  const [festaLocal, setFestaLocal] = useState('')
+  const [festaEndereco, setFestaEndereco] = useState('')
+  const [horaCivil, setHoraCivil] = useState('')
   const [msg, setMsg] = useState('')
   const [carregado, setCarregado] = useState(false)
 
@@ -47,6 +52,8 @@ function Formulario() {
       setPixNome(e.pixNome ?? '')
       setLimite(paraInput(e.dataLimite ?? null))
       if (e.igrejaData) setIgrejaData(e.igrejaData)
+      setIgrejaNome(e.igrejaNome ?? ''); setIgrejaEndereco(e.igrejaEndereco ?? '')
+      setFestaLocal(e.festaLocal ?? ''); setFestaEndereco(e.festaEndereco ?? ''); setHoraCivil(e.horaCivil ?? '')
       setCarregado(true)
     }).catch(() => setMsg('Não foi possível carregar os dados do evento.'))
   }, [])
@@ -54,6 +61,7 @@ function Formulario() {
   const dados = { mensagem, pixChave, pixNome, dataLimite: deInput(limite), igrejaData }
   const { erros, avisos } = validarEvento(dados)
   if (dados.dataLimite && Number.isNaN(dados.dataLimite.getTime())) erros.push('Data limite inválida.')
+  if (horaCivil.trim() && !/^([01]\d|2[0-3]):[0-5]\d$/.test(horaCivil.trim())) erros.push('Horário do civil inválido. Use HH:MM, por exemplo 09:30.')
 
   async function escolherFoto(f: File | undefined) {
     if (!f) return
@@ -68,7 +76,7 @@ function Formulario() {
   async function salvar() {
     if (!carregado || erros.length) return
     try {
-      await salvarEvento({ mensagem, fotoDataUrl, pixChave, pixNome, dataLimite: dados.dataLimite })
+      await salvarEvento({ mensagem, fotoDataUrl, pixChave, pixNome, dataLimite: dados.dataLimite, igrejaNome, igrejaEndereco, festaLocal, festaEndereco, horaCivil })
       setMsg('Salvo.')
     } catch {
       setMsg('Não foi possível salvar. Tente de novo.')
@@ -83,7 +91,7 @@ function Formulario() {
           <h1>Dados do evento</h1>
         </div>
       </div>
-      <p className="painel__descricao">Data, locais e roteiro vêm da planilha. Aqui ficam a mensagem, a foto, o Pix e o prazo.</p>
+      <p className="painel__descricao">Aqui ficam a mensagem, a foto, os locais, o Pix e o prazo. As datas do casamento e o roteiro só mudam pela aba Portal da planilha; se ela tiver o nome ou endereço dos locais, a planilha manda neles a cada importação.</p>
 
       <div className="evento__secoes">
         <section className="painel__form-cartao">
@@ -102,6 +110,32 @@ function Formulario() {
               <button type="button" className="botao--perigo" onClick={() => setFoto(null)}>Remover foto</button>
             </div>
           )}
+        </section>
+
+        <section className="painel__form-cartao">
+          <h2>Locais e horários</h2>
+          <div className="campo">
+            <label htmlFor="ev-hora-civil">Horário do civil</label>
+            <input id="ev-hora-civil" value={horaCivil} placeholder="HH:MM, ex.: 09:30" inputMode="numeric" onChange={(e) => setHoraCivil(e.target.value)} />
+          </div>
+          <div className="painel__grade-2">
+            <div className="campo">
+              <label htmlFor="ev-igreja">Nome da igreja</label>
+              <input id="ev-igreja" value={igrejaNome} maxLength={120} onChange={(e) => setIgrejaNome(e.target.value)} />
+            </div>
+            <div className="campo">
+              <label htmlFor="ev-igreja-end">Endereço da igreja</label>
+              <input id="ev-igreja-end" value={igrejaEndereco} maxLength={200} onChange={(e) => setIgrejaEndereco(e.target.value)} />
+            </div>
+            <div className="campo">
+              <label htmlFor="ev-festa">Nome do local da festa</label>
+              <input id="ev-festa" value={festaLocal} maxLength={120} onChange={(e) => setFestaLocal(e.target.value)} />
+            </div>
+            <div className="campo">
+              <label htmlFor="ev-festa-end">Endereço da festa</label>
+              <input id="ev-festa-end" value={festaEndereco} maxLength={200} onChange={(e) => setFestaEndereco(e.target.value)} />
+            </div>
+          </div>
         </section>
 
         <section className="painel__form-cartao">

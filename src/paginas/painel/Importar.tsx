@@ -3,7 +3,7 @@ import { baixarCopia } from '../../data/copia'
 import { aplicarImportacao, carregarEstado } from '../../data/importar'
 import { formatarIdade } from '../../domain/idade'
 import type { EstadoAtual, FamiliaPrevia, PlanoImportacao } from '../../domain/importacao'
-import { igual, planejarImportacao, planejarSubstituicao } from '../../domain/importacao'
+import { atribuirCodigos, igual, planejarImportacao, planejarSubstituicao } from '../../domain/importacao'
 import { novoToken } from '../../domain/token'
 import { lerPlanilha } from '../../planilha/ler'
 import Filtros from './Filtros'
@@ -35,8 +35,17 @@ export default function Importar() {
       return sorteados.current[usados++]
     }
   }
-  const montarPlano = (l: NonNullable<typeof lido.current>, estado: EstadoAtual, m: Modo) =>
-    m === 'substituir' ? planejarSubstituicao(l.linhas, estado, l.evento, gerarLinks()) : planejarImportacao(l.linhas, estado, l.evento)
+  // A planilha não precisa de preparação: quem não tem código recebe um aqui (quem já está no portal
+  // é reconhecido por nome e grupo e mantém o código). Em "substituir" a numeração recomeça do zero.
+  const montarPlano = (l: NonNullable<typeof lido.current>, estado: EstadoAtual, m: Modo) => {
+    const referencia: EstadoAtual = m === 'substituir' ? { familias: [], privado: {}, ingressos: {}, config: estado.config } : estado
+    const { linhas, novos, reaproveitados } = atribuirCodigos(l.linhas, referencia)
+    const plano = m === 'substituir' ? planejarSubstituicao(linhas, estado, l.evento, gerarLinks()) : planejarImportacao(linhas, estado, l.evento)
+    if (novos + reaproveitados > 0) {
+      plano.avisos.unshift(`Códigos atribuídos automaticamente: ${reaproveitados} reconhecidas, ${novos} novas.`)
+    }
+    return plano
+  }
 
   const planejar = async (l: NonNullable<typeof lido.current>, m: Modo = modo) => {
     const estado = await carregarEstado(m === 'substituir' ? { completo: true } : undefined)

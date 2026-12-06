@@ -1,11 +1,50 @@
 import { useEffect, useMemo, useState } from 'react'
+import { ouvirConfigPublica } from '../../data/convidado'
 import { ouvirFamilias } from '../../data/familias'
 import { definirAtivo, liberar, liberarVaga, marcarPago, ouvirPresentes, ouvirReservasAdmin, salvarPresente, type PresenteComVagas, type ReservaLida } from '../../data/presentes'
 import type { ItemLista } from '../../domain/lista'
 import { imagemSegura, lerValor, linkSeguro, rotuloLoja, validarPresente, vagasLivres, type DadosPresente } from '../../domain/presentes'
+import type { ConfigPublica } from '../../domain/tipos'
+import CartaoPresente from '../convidado/CartaoPresente'
 import Acesso from './Acesso'
 
+/** A lista exatamente como o convidado vê (só os ativos), sem reservar de verdade. */
+function PreviaConvidado({ presentes }: { presentes: PresenteComVagas[] }) {
+  const [config, setConfig] = useState<ConfigPublica | null>(null)
+  useEffect(() => ouvirConfigPublica(setConfig, () => setConfig(null)), [])
+  const visiveis = presentes.filter((p) => p.ativo)
+  const escondidos = presentes.length - visiveis.length
+  return (
+    <section className="presentes presentes-admin__previa-convidado" aria-label="Prévia do convidado">
+      <p className="aviso">
+        Prévia: é assim que o convidado vê a lista agora. O botão Reservar fica desativado aqui; os links da loja abrem de verdade, para conferir.
+        {escondidos > 0 && ` ${escondidos} ${escondidos === 1 ? 'presente desativado não aparece' : 'presentes desativados não aparecem'} para o convidado.`}
+      </p>
+      {config?.pixChave ? (
+        <section className="presentes__pix" aria-label="Pix">
+          <div className="presentes__pix-dados">
+            <p className="eyebrow">Transferência via Pix</p>
+            <p>Pix{config.pixNome ? ` de ${config.pixNome}` : ''}: <strong className="presentes__chave">{config.pixChave}</strong></p>
+          </div>
+        </section>
+      ) : (
+        <p className="convidados__aviso">Sem chave Pix: o bloco de Pix não aparece para o convidado. Cadastre em Evento.</p>
+      )}
+      {visiveis.length === 0 ? (
+        <div className="painel__vazio"><p>Nenhum presente ativo: o convidado vê a lista vazia.</p></div>
+      ) : (
+        <ul className="presentes__lista">
+          {visiveis.map((p) => (
+            <CartaoPresente key={p.id} presente={p} reservar={<button type="button" disabled title="Desativado na prévia">Reservar</button>} />
+          ))}
+        </ul>
+      )}
+    </section>
+  )
+}
+
 function Painel() {
+  const [vista, setVista] = useState<'gerenciar' | 'previa'>('gerenciar')
   const [presentes, setPresentes] = useState<PresenteComVagas[] | null>(null)
   const [reservas, setReservas] = useState<ReservaLida[]>([])
   const [familias, setFamilias] = useState<ItemLista[]>([])
@@ -89,9 +128,16 @@ function Painel() {
         {presentes && <p className="convidados__resumo">{presentes.length} {presentes.length === 1 ? 'presente' : 'presentes'}</p>}
       </div>
 
+      <div className="painel__chip-grupo" role="group" aria-label="Modo de visualização">
+        <button type="button" className="chip" aria-pressed={vista === 'gerenciar'} onClick={() => setVista('gerenciar')}>Gerenciar</button>
+        <button type="button" className="chip" aria-pressed={vista === 'previa'} onClick={() => setVista('previa')}>Ver como o convidado</button>
+      </div>
+
       {erro && <p role="alert">{erro}</p>}
 
-      <div className="presentes-admin__layout">
+      {vista === 'previa' && presentes && <PreviaConvidado presentes={presentes} />}
+
+      {vista === 'gerenciar' && <div className="presentes-admin__layout">
         <form className="painel__form-cartao presentes-admin__form" onSubmit={(e) => { e.preventDefault(); enviar() }}>
           <h2>{editando ? 'Editar presente' : 'Novo presente'}</h2>
           <div className="campo">
@@ -197,7 +243,7 @@ function Painel() {
             })}
           </ul>
         </div>
-      </div>
+      </div>}
     </main>
   )
 }

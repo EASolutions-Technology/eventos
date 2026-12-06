@@ -33,6 +33,6 @@ describe('planilha com gráfico', () => {
   it('lerPlanilha lê normalmente, ignorando o gráfico', async () => {
     const { linhas, evento } = await lerPlanilha(await comGrafico())
     expect(linhas).toHaveLength(3)
-    expect(evento.igrejaNome).toBe('Igreja Inventada')
+    expect(evento!.igrejaNome).toBe('Igreja Inventada')
   })
 })

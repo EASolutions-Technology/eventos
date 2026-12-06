@@ -248,3 +248,38 @@ describe('Importar: modo "Substituir tudo"', () => {
   })
 })
 
+describe('Importar: planilha original, sem preparação', () => {
+  const cruas = [
+    linha(5, '', '', 'Ana Silva', { familia: 'Família Silva', convidadoDe: 'Alisson' }),
+    linha(6, '', '', 'Bruno Silva', { familia: 'Família Silva', convidadoDe: 'Alisson' }),
+    linha(7, '', '', 'Carla Souza', { adultos: 0, criancas: 1, convidadoDe: 'Thais' }),
+  ]
+  it('aceita linhas sem código: atribui sozinho e mostra a prévia sem erro', async () => {
+    await escolher(cruas)
+    expect(screen.queryByRole('region', { name: 'Erros' })).toBeNull()
+    expect(screen.getByRole('region', { name: 'Totais da importação' })).toHaveTextContent(/3\s*pessoas/i)
+    expect(screen.getByRole('region', { name: 'Atenção' })).toHaveTextContent(/Códigos atribuídos automaticamente: 0 reconhecidas, 3 novas/)
+    expect(screen.getByRole('button', { name: 'Confirmar importação' })).toBeEnabled()
+  })
+  it('sem aba Portal (evento ausente) a importação segue e avisa das datas padrão', async () => {
+    await escolher(cruas, null)
+    expect(screen.getByRole('region', { name: 'Atenção' })).toHaveTextContent(/aba Portal/i)
+    expect(screen.queryByRole('region', { name: 'Erros' })).toBeNull()
+  })
+  it('reconhece quem já está no portal e reaproveita o código (a resposta fica)', async () => {
+    m.carregarEstado.mockResolvedValue({
+      familias: [{ token: 'tk1', codigo: 'F001', nome: 'Família Silva', ingressoId: 'i1', ativa: true, pessoas: [
+        { codigo: 'C0001', nome: 'Ana Silva', nomeNaPlanilha: 'Ana Silva', tipo: 'adulto', presenca: 'confirmado', situacao: 'aprovada', removida: false, origem: 'planilha', token: 'tk1' } as never,
+      ] }],
+      privado: { F001: { token: 'tk1' } }, ingressos: { i1: { token: 'tk1', nomeFamilia: 'Família Silva', entraram: 0 } }, config: { dataCivil: '2028-10-21', igrejaData: '2028-10-28T11:00:00-03:00', festaHora: '12:00', roteiro: [], mensagem: '' },
+    })
+    await escolher(cruas)
+    expect(screen.getByRole('region', { name: 'Atenção' })).toHaveTextContent(/1 reconhecidas, 2 novas/)
+  })
+  it('no modo substituir os códigos são numerados do zero', async () => {
+    await escolher(cruas)
+    fireEvent.click(screen.getByRole('radio', { name: /Substituir tudo/ }))
+    await waitFor(() => expect(screen.getByRole('region', { name: 'Atenção' })).toHaveTextContent(/0 reconhecidas, 3 novas/))
+  })
+})
+

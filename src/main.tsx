@@ -7,6 +7,11 @@ import './theme.css'
 
 capturarPedidoInstalacao()
 
+// O link curto /instalar vira /#/instalar na Vercel, mas o service worker pode responder antes do redirecionamento.
+if (/\/instalar\/?$/.test(window.location.pathname) && !window.location.hash) {
+  history.replaceState(null, '', window.location.pathname.replace(/instalar\/?$/, '') + '#/instalar')
+}
+
 // Quando uma nova versão do PWA assume o controle, recarrega uma única vez para sair do cache antigo.
 if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
   let recarregou = false
