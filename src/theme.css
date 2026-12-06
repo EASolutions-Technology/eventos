@@ -139,3 +139,13 @@ button:disabled { opacity: 0.55; cursor: progress; }
 .painel__menu a { padding: 0.6rem 0; min-height: 44px; color: var(--tinta-suave); text-decoration: none; border-bottom: 3px solid transparent; }
 .painel__menu a.active { color: var(--tinta); border-bottom-color: var(--destaque); font-weight: 600; }
 .evento > button { justify-self: start; }
+
+/* ---------- Presentes ---------- */
+.presentes__titulo { font-size: clamp(2rem, 8vw, 3rem); line-height: 1.05; }
+.presentes__pix { display: grid; gap: 0.5rem; justify-items: start; padding: 0.75rem 1rem; border-left: 3px solid var(--destaque); background: var(--papel); overflow-wrap: anywhere; }
+.presentes__pix p { margin: 0; }
+.presentes__lista { list-style: none; margin: 1rem 0 0; padding: 0; }
+.presentes__item { padding: 1rem 0; border-top: 1px solid var(--linha); display: grid; gap: 0.4rem; }
+.presentes__item h2 { font-size: 1.4rem; }
+.presentes__reservas { padding-top: 1.5rem; }
+select { font: inherit; min-height: 44px; padding: 0.5rem; border: 1px solid var(--linha); border-radius: 6px; background: var(--papel); color: var(--tinta); }

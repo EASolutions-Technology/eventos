@@ -64,6 +64,60 @@ service cloud.firestore {
             || (nomeOk(d.nome) && d.get('nomeAnterior', null) == resource.data.nome));
     }
 
+    // ---------- presentes e reservas ----------
+    function vagaPath(id, n) { return /databases/$(database)/documents/presentes/$(id)/vagas/$(n); }
+    function presenteAberto(id) {
+      let p = /databases/$(database)/documents/presentes/$(id);
+      return exists(p) && get(p).data.ativo == true;
+    }
+    // "0".."99", sem zero à esquerda (senão "01" e "1" seriam a mesma vaga reservada duas vezes).
+    function nCanonico(id, n) {
+      return n.matches('^(0|[1-9][0-9]?)$')
+        && int(n) < get(/databases/$(database)/documents/presentes/$(id)).data.quantidade;
+    }
+    // A vaga só vale se a reserva correspondente é criada no mesmo lote.
+    function reservaCasa(tok, id, n) {
+      let r = /databases/$(database)/documents/familias/$(tok)/reservas/$(id + '_' + n);
+      return familiaAtiva(tok) && existsAfter(r)
+        && getAfter(r).data.presenteId == id && getAfter(r).data.vaga == int(n);
+    }
+    function reservaValida(token, id) {
+      let d = request.resource.data;
+      let v = vagaPath(d.presenteId, string(d.vaga));
+      return d.keys().hasOnly(['presenteId', 'vaga', 'nomeConvidado', 'pago', 'criadoEm'])
+        && d.keys().hasAll(['presenteId', 'vaga', 'nomeConvidado', 'pago', 'criadoEm'])
+        && d.presenteId is string && d.vaga is int
+        && id == d.presenteId + '_' + string(d.vaga)
+        && nomeOk(d.nomeConvidado)
+        && d.pago == false
+        && d.criadoEm == request.time
+        && !exists(v) && existsAfter(v)
+        && getAfter(v).data.familia == get(/databases/$(database)/documents/familias/$(token)).data.codigo;
+    }
+    function presenteValido() {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['titulo', 'tipo', 'quantidade', 'valorCota', 'link', 'ativo'])
+        && d.keys().hasAll(['titulo', 'tipo', 'quantidade', 'ativo'])
+        && d.titulo is string && d.titulo.size() > 0 && d.titulo.size() <= 120
+        && d.tipo in ['item', 'cota']
+        && d.quantidade is int && d.quantidade >= 1 && d.quantidade <= 100
+        && (d.tipo == 'cota' || d.quantidade == 1)
+        && (!('valorCota' in d) || (d.tipo == 'cota' && d.valorCota is number && d.valorCota > 0))
+        && (!('link' in d) || (d.link is string && d.link.size() <= 500 && d.link.matches('^https://\\S+$')))
+        && d.ativo is bool;
+    }
+
+    function entradaValida() {
+      let d = request.resource.data;
+      let a = resource.data;
+      let m = d.diff(a).affectedKeys();
+      return m.hasOnly(['entraram', 'primeiraEntrada'])
+        && d.entraram is int && d.entraram > a.entraram && d.entraram <= a.entraram + 30
+        && (a.get('primeiraEntrada', null) == null
+            ? d.primeiraEntrada == request.time
+            : !m.hasAny(['primeiraEntrada']));
+    }
+
     // ---------- coleções ----------
     match /config/publico {
       allow get, list: if true;
@@ -88,11 +142,14 @@ service cloud.firestore {
         allow delete: if false;
       }
 
-      // Tarefa 8 libera a criação pelo convidado.
+      // Reserva: nasce junto da vaga (mesmo lote). Só o noivo altera `pago` ou apaga.
       match /reservas/{id} {
         allow get, list: if familiaAtiva(token) || ehNoivo();
-        allow create: if ehNoivo();
-        allow update, delete: if ehNoivo();
+        allow create: if ehNoivo() || (familiaAtiva(token) && reservaValida(token, id));
+        allow update: if ehNoivo()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pago'])
+          && request.resource.data.pago is bool;
+        allow delete: if ehNoivo();
       }
     }
 
@@ -105,22 +162,43 @@ service cloud.firestore {
       allow read, write: if ehNoivo();
     }
 
-    // Tarefa 9 libera a portaria a aumentar `entraram`.
+    // Ingresso: a portaria só aumenta `entraram` (e grava `primeiraEntrada` uma vez). O limite pelo
+    // total confirmado é garantido pela transação do app (as regras não conseguem contar pessoas).
     match /ingressos/{ingressoId} {
       allow read: if equipe();
-      allow write: if ehNoivo();
+      allow create: if ehNoivo();
+      allow update: if ehNoivo() || (ehPortaria() && entradaValida());
+      allow delete: if false;
     }
 
     match /presentes/{id} {
       allow read: if true;
-      allow write: if ehNoivo();
+      allow create, update: if ehNoivo() && presenteValido();
+      allow delete: if false; // presente não é apagado, só desativado
 
-      // Tarefa 8 libera a criação pelo convidado.
+      // Vagas: legíveis por todos (só mostram que está ocupada e o código da família).
       match /vagas/{n} {
         allow read: if true;
-        allow create, update: if ehNoivo();
-        allow delete: if ehNoivo();
+        allow create: if request.resource.data.keys().hasOnly(['ocupada', 'familia'])
+          && request.resource.data.ocupada == true
+          && request.resource.data.familia is string
+          && presenteAberto(id)
+          && nCanonico(id, n)
+          && exists(/databases/$(database)/documents/privado/$(request.resource.data.familia))
+          && reservaCasa(get(/databases/$(database)/documents/privado/$(request.resource.data.familia)).data.token, id, n);
+        allow update: if false; // vaga ocupada nunca é regravada
+        allow delete: if ehNoivo(); // liberar
       }
+    }
+
+    // Uma consulta só para todas as vagas (a lista de presentes mostra quantas restam).
+    match /{path=**}/vagas/{n} {
+      allow read: if true;
+    }
+
+    // Painel dos noivos: todas as reservas.
+    match /{path=**}/reservas/{id} {
+      allow read: if ehNoivo();
     }
 
     match /autorizados/{email} {

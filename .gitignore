@@ -8,3 +8,5 @@ __pycache__/
 .superpowers/
 firestore-debug.log
 *.tsbuildinfo
+*-debug.log
+.firebase/
