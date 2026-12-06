@@ -31,7 +31,7 @@ const espera = () => new Promise((r) => setTimeout(r, 250))
 export function ouvirConvidado(token: string, cb: (e: EstadoFamilia) => void): () => void {
   const emitir = () =>
     token === TOKEN_DEMO
-      ? cb({ estado: 'ok', nome: 'Família Exemplo', pessoas: pessoas.filter((p) => !p.removida) })
+      ? cb({ estado: 'ok', nome: 'Família Exemplo', ingressoId: 'DEMOINGRESSODEMOINGRESSODEMOING00', pessoas: pessoas.filter((p) => !p.removida) })
       : cb({ estado: 'invalido' })
   ouvintes.add(emitir)
   setTimeout(emitir, 150)

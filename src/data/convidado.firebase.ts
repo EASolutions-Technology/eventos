@@ -9,13 +9,14 @@ import type { ConfigPublica, Pessoa, Tipo } from '../domain/tipos'
 export type EstadoFamilia =
   | { estado: 'carregando' }
   | { estado: 'invalido' }
-  | { estado: 'ok'; nome: string; pessoas: Pessoa[] }
+  | { estado: 'ok'; nome: string; ingressoId?: string; pessoas: Pessoa[] }
 
 const colador = new Intl.Collator('pt-BR', { sensitivity: 'base' })
 
 /** Escuta a família e as pessoas dela. Sempre com callback de erro: sem ele o SDK escreve o token no console. */
 export function ouvirConvidado(token: string, cb: (e: EstadoFamilia) => void): () => void {
   let nome: string | null = null
+  let ingressoId: string | undefined
   let pessoas: Pessoa[] | null = null
   let invalido = false
   const emitir = () => {
@@ -24,7 +25,7 @@ export function ouvirConvidado(token: string, cb: (e: EstadoFamilia) => void): (
     const visiveis = pessoas
       .filter((p) => !p.removida && p.situacao !== 'recusada')
       .sort((a, b) => Number(a.situacao === 'pendente') - Number(b.situacao === 'pendente') || colador.compare(a.nome, b.nome))
-    cb({ estado: 'ok', nome, pessoas: visiveis })
+    cb({ estado: 'ok', nome, ingressoId, pessoas: visiveis })
   }
   const falhou = () => {
     invalido = true // família inexistente e desativada caem aqui (permission-denied)
@@ -40,6 +41,7 @@ export function ouvirConvidado(token: string, cb: (e: EstadoFamilia) => void): (
       }
       invalido = false
       nome = s.data().nome as string
+      ingressoId = s.data().ingressoId as string | undefined
       emitir()
     },
     falhou,

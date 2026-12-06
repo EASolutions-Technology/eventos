@@ -149,3 +149,20 @@ button:disabled { opacity: 0.55; cursor: progress; }
 .presentes__item h2 { font-size: 1.4rem; }
 .presentes__reservas { padding-top: 1.5rem; }
 select { font: inherit; min-height: 44px; padding: 0.5rem; border: 1px solid var(--linha); border-radius: 6px; background: var(--papel); color: var(--tinta); }
+
+/* ---------- Ingresso e portaria ---------- */
+.ingresso__numero { font-family: var(--fonte-titulo); font-size: 2rem; margin: 0; }
+.ingresso__qr { display: block; max-width: 100%; height: auto; background: #fff; padding: 0.5rem; border-radius: 8px; }
+.portaria__video { width: 100%; max-height: 50vh; background: #000; border-radius: 8px; }
+.portaria__cartao { display: grid; gap: 0.5rem; padding: 1rem; border: 1px solid var(--linha); border-left: 4px solid var(--destaque); border-radius: 8px; background: var(--papel); }
+.portaria__estado { margin: 0; font-size: 1.5rem; font-family: var(--fonte-titulo); }
+.portaria__registro { display: grid; gap: 0.4rem; justify-items: start; }
+.portaria__impressao { display: none; }
+@media print {
+  body * { visibility: hidden; }
+  .portaria__impressao, .portaria__impressao * { visibility: visible; }
+  .portaria__impressao { display: block; position: absolute; inset: 0 auto auto 0; width: 100%; color: #000; }
+  .portaria__impressao table { width: 100%; border-collapse: collapse; }
+  .portaria__impressao th, .portaria__impressao td { border: 1px solid #000; padding: 6px; text-align: left; }
+  .portaria__marcar { width: 4rem; }
+}

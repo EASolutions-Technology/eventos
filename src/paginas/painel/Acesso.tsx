@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { entrarComGoogle, sair, usarSessao, type Papel } from '../../data/auth'
 
 /** Só mostra o conteúdo para quem tem o papel exigido. */
-export default function Acesso({ exigir, children }: { exigir: Papel; children: ReactNode }) {
+export default function Acesso({ exigir, children }: { exigir: Papel | Papel[]; children: ReactNode }) {
   const sessao = usarSessao()
   const [erro, setErro] = useState('')
 
@@ -17,7 +17,8 @@ export default function Acesso({ exigir, children }: { exigir: Papel; children: 
       </main>
     )
   }
-  if (sessao.papel !== exigir) {
+  const aceitos = Array.isArray(exigir) ? exigir : [exigir]
+  if (sessao.papel === null || !aceitos.includes(sessao.papel)) {
     return (
       <main className="painel__aviso">
         <h1>Acesso não autorizado</h1>
