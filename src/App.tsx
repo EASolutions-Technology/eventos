@@ -3,6 +3,7 @@ import { HashRouter, Route, Routes } from 'react-router-dom'
 import Confirmacao from './paginas/convidado/Confirmacao'
 import Ingresso from './paginas/convidado/Ingresso'
 import InicioPublico from './paginas/convidado/InicioPublico'
+import Instalar from './paginas/convidado/Instalar'
 import Presentes from './paginas/convidado/Presentes'
 
 // Painel e portaria são carregados só quando abertos (exceljs e leitor de QR não entram no pacote do convidado).
@@ -19,6 +20,7 @@ export default function App() {
           <Route path="/c/:token/ingresso" element={<Ingresso />} />
           <Route path="/painel/*" element={<Painel />} />
           <Route path="/portaria" element={<Portaria />} />
+          <Route path="/instalar" element={<Instalar />} />
           <Route path="*" element={<InicioPublico />} />
         </Routes>
       </Suspense>

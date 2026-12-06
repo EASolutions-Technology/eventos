@@ -106,12 +106,38 @@ Os links são enviados em **Convidados → Enviar por WhatsApp**, um toque por f
 
 ## 10. Teste com dois celulares (antes da festa)
 
-1. Instale o app (Android: "Instalar app"; iPhone: Compartilhar → "Adicionar à Tela de Início").
+1. Instale o app pelo botão **Instalar aplicativo** (Android e computador, na página inicial e na confirmação). No
+   iPhone a página mostra a dica: Compartilhar → "Adicionar à Tela de Início".
 2. Abra um link de convidado, confirme presença e veja o QR Code em "Ingresso da festa".
 3. Em **dois** aparelhos da portaria, leia o **mesmo** QR ao mesmo tempo: o total que entrou nunca pode passar
    do confirmado.
 4. Repita em modo avião: a portaria mostra "Sem internet: use a lista impressa".
-5. No iPhone, abra o app instalado e confira "Abrir meu convite" (o app instalado tem armazenamento separado do Safari).
+5. No iPhone, abra o app instalado: como ele não enxerga o que o Safari guardou, aparece o campo **Link do seu
+   convite**. Cole a mensagem ou o link do WhatsApp e confira que o convite abre; da próxima vez aparece
+   "Abrir meu convite".
+6. Segure o ícone do app no Android: os atalhos **Painel** e **Portaria** abrem direto nessas telas.
+
+## Publicar na Play Store (opcional)
+
+O portal continua sendo o mesmo site; a Play Store só distribui um "atalho oficial" (Trusted Web Activity) que
+abre o site em tela cheia pelo Chrome. Login Google, câmera e download da planilha funcionam como no navegador.
+
+1. Publique a versão atual na Vercel (`npx vercel --prod`) e abra <https://casamento-alisson-thais.vercel.app>
+   uma vez no Chrome para conferir. Se trocar para um domínio próprio, gere o pacote já com ele: o app fica
+   preso ao domínio escolhido aqui.
+2. Entre em <https://www.pwabuilder.com>, cole o endereço do portal e escolha **Package for stores → Android**.
+   Use um ID de pacote seu (ex.: `br.com.easolutions.casamento`). Guarde **o arquivo de assinatura e as senhas**
+   que ele gerar: sem eles não dá para publicar atualizações.
+3. O pacote traz um `assetlinks.json`. Copie-o para `public/.well-known/assetlinks.json` e publique de novo com
+   `npx vercel --prod`. Confira em `https://casamento-alisson-thais.vercel.app/.well-known/assetlinks.json`.
+   Sem esse arquivo o app abre com a barra de endereço do Chrome no topo.
+4. Envie o `.aab` no Google Play Console (conta de desenvolvedor, taxa única). Depois que o Google assinar o app,
+   acrescente ao `assetlinks.json` a impressão digital SHA-256 que aparece em **Integridade do app**.
+
+Atualizações do portal não precisam de nova versão na loja: o app sempre carrega o site publicado.
+
+Para o iPhone, o caminho é "Adicionar à Tela de Início". A App Store costuma recusar apps que só abrem um site
+(diretriz 4.2), e o pacote iOS do PWABuilder exige um Mac com Xcode.
 
 ## Publicar na Vercel (alternativa ao servidor da EASolutions)
 

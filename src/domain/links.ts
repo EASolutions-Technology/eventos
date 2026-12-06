@@ -7,6 +7,13 @@ export function linkFamilia(base: string, token: string): string {
   return `${limpa}/#/c/${token}`
 }
 
+/** Token do convite a partir do link completo ou só do código; null se não houver um token válido. */
+export function extrairToken(texto: string): string | null {
+  const t = texto.trim()
+  if (/^[0-9A-Za-z]{32}$/.test(t)) return t
+  return /#\/c\/([0-9A-Za-z]{32})(?![0-9A-Za-z])/.exec(t)?.[1] ?? null
+}
+
 /** Telefone brasileiro só com dígitos e DDI 55; null se não for um número válido. */
 function normalizarTelefone(telefone: string | undefined): string | null {
   if (!telefone) return null

@@ -33,8 +33,13 @@ export default defineConfig(({ mode }) => {
               scope: './',
               start_url: './',
               display: 'standalone',
+              categories: ['lifestyle', 'events'],
               theme_color: '#284b3c',
               background_color: '#f5f1e8',
+              shortcuts: [
+                { name: 'Área dos noivos', short_name: 'Painel', url: './#/painel/presenca', icons: [{ src: 'pwa-192x192.png', sizes: '192x192' }] },
+                { name: 'Portaria', short_name: 'Portaria', url: './#/portaria', icons: [{ src: 'pwa-192x192.png', sizes: '192x192' }] },
+              ],
               icons: [
                 { src: 'pwa-64x64.png', sizes: '64x64', type: 'image/png' },
                 { src: 'pwa-192x192.png', sizes: '192x192', type: 'image/png' },

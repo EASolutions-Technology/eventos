@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { filtrarFamilias, linkFamilia, linkWhatsApp, montarMensagem, ordenarPorNome } from '../../src/domain/links'
+import { extrairToken, filtrarFamilias, linkFamilia, linkWhatsApp, montarMensagem, ordenarPorNome } from '../../src/domain/links'
 
 const TOKEN = 'aB3dE6gH9jK2mN5pQ8sT1vW4yZ7cF0hJ'
 
@@ -14,6 +14,25 @@ describe('linkFamilia', () => {
   })
   it('token fora do formato lança erro', () => {
     expect(() => linkFamilia('https://x.com', 'curto')).toThrow()
+  })
+})
+
+describe('extrairToken', () => {
+  it('aceita o link completo, com ou sem página do convidado', () => {
+    expect(extrairToken(`https://x.com/#/c/${TOKEN}`)).toBe(TOKEN)
+    expect(extrairToken(`  https://x.com/#/c/${TOKEN}/presentes `)).toBe(TOKEN)
+  })
+  it('aceita a mensagem inteira do WhatsApp', () => {
+    expect(extrairToken(montarMensagem('Família', `https://x.com/#/c/${TOKEN}`))).toBe(TOKEN)
+  })
+  it('aceita só o código', () => {
+    expect(extrairToken(TOKEN)).toBe(TOKEN)
+  })
+  it('recusa código curto, longo ou ausente', () => {
+    expect(extrairToken('https://x.com/#/c/curto')).toBeNull()
+    expect(extrairToken(`https://x.com/#/c/${TOKEN}A`)).toBeNull()
+    expect(extrairToken('https://x.com/')).toBeNull()
+    expect(extrairToken('')).toBeNull()
   })
 })
 

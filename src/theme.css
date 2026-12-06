@@ -691,6 +691,37 @@ p[role='alert'] {
   border-top: 1px solid var(--linha);
 }
 
+.inicio__colar {
+  flex-basis: 100%;
+  display: grid;
+  gap: 0.5rem;
+  max-width: 32rem;
+  margin-inline: auto;
+}
+
+.instalar {
+  justify-items: center;
+  text-align: center;
+}
+
+.instalar__passos {
+  display: grid;
+  gap: 0.6rem;
+  max-width: 30rem;
+  margin: 0 auto;
+  padding-left: 1.4rem;
+  text-align: left;
+}
+
+.instalar__dica {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--tinta-suave);
+  font-size: 0.86rem;
+  text-align: center;
+  text-wrap: balance;
+}
+
 /* ==========================================================================
    Área do Convidado — Confirmação, Presentes e Ingresso
    ========================================================================== */

@@ -8,6 +8,7 @@ import { novoCodigoPessoa, tokenValido } from '../../domain/token'
 import type { ConfigPublica, Pessoa, Tipo } from '../../domain/tipos'
 import Inicio from './Inicio'
 import { CHAVE_ULTIMO_CONVITE } from './InicioPublico'
+import InstalarApp from './InstalarApp'
 
 const MSG_INVALIDO = 'Este link não é válido. Peça um novo aos noivos.'
 const MSG_ENCERRADO = 'Confirmações encerradas. Fale com os noivos.'
@@ -310,6 +311,7 @@ export default function Confirmacao() {
             <nav className="confirmacao__atalhos" aria-label="Mais opções">
               <Link className="botao" to={`/c/${token}/presentes`}>Lista de presentes</Link>
               <Link className="botao botao--secundario" to={`/c/${token}/ingresso`}>Ingresso da festa</Link>
+              <InstalarApp />
             </nav>
             {!encerrado && <NovaPessoa token={token} executar={executar} />}
           </>

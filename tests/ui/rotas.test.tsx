@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const sessao = vi.hoisted(() => ({ atual: { estado: 'logado', email: 'n@t.com', papel: 'noivo' } as any }))
@@ -113,5 +113,54 @@ describe('rotas', () => {
     ir('#/')
     render(<App />)
     expect(await screen.findByText(/Em breve/)).toBeInTheDocument()
+  })
+})
+
+describe('página /instalar', () => {
+  it('no navegador sem botão do sistema, ensina a instalar pelo menu', async () => {
+    ir('#/instalar')
+    render(<App />)
+    expect(await screen.findByRole('heading', { name: 'Instalar o aplicativo' })).toBeInTheDocument()
+    expect(screen.getByText(/Instalar app/)).toBeInTheDocument()
+  })
+  it('com o pedido de instalação do Chrome, mostra o botão que chama o sistema', async () => {
+    const prompt = vi.fn(async () => {})
+    const evento = Object.assign(new Event('beforeinstallprompt'), { prompt, userChoice: Promise.resolve({ outcome: 'accepted' }) })
+    const { capturarPedidoInstalacao } = await import('../../src/instalacao')
+    capturarPedidoInstalacao()
+    window.dispatchEvent(evento)
+    ir('#/instalar')
+    render(<App />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Instalar aplicativo' }))
+    expect(prompt).toHaveBeenCalled()
+  })
+})
+
+describe('app instalado', () => {
+  beforeEach(() => {
+    localStorage.clear()
+    vi.stubGlobal('matchMedia', (q: string) => ({ matches: q === '(display-mode: standalone)', addEventListener() {}, removeEventListener() {} }))
+    return () => vi.unstubAllGlobals()
+  })
+  it('sem convite guardado, colar o link recebido abre a confirmação', async () => {
+    ir('#/')
+    render(<App />)
+    fireEvent.change(await screen.findByLabelText('Link do seu convite'), { target: { value: `Olá! Confirme por este link: https://x.com/#/c/${TOKEN}` } })
+    fireEvent.click(screen.getByRole('button', { name: 'Abrir convite' }))
+    expect(await screen.findByRole('heading', { name: 'stub Confirmacao' })).toBeInTheDocument()
+  })
+  it('texto sem convite mostra o erro e continua na página inicial', async () => {
+    ir('#/')
+    render(<App />)
+    fireEvent.change(await screen.findByLabelText('Link do seu convite'), { target: { value: 'https://x.com/' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Abrir convite' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Não encontrei um convite')
+  })
+  it('com convite guardado mostra "Abrir meu convite" no lugar do campo', async () => {
+    localStorage.setItem('ultimoConvite', TOKEN)
+    ir('#/')
+    render(<App />)
+    expect(await screen.findByRole('link', { name: 'Abrir meu convite' })).toHaveAttribute('href', `#/c/${TOKEN}`)
+    expect(screen.queryByLabelText('Link do seu convite')).toBeNull()
   })
 })
