@@ -1,4 +1,5 @@
 import ExcelJS from 'exceljs'
+import JSZip from 'jszip'
 import type { LinhaPlanilha } from '../domain/importacao'
 import { interpretarIdade } from '../domain/idade'
 import type { ConfigPublica } from '../domain/tipos'
@@ -93,9 +94,29 @@ export interface PlanilhaLida {
   avisos: string[]
 }
 
+/**
+ * Remove gráficos e imagens do arquivo antes de ler. Planilhas com gráfico gerado por outras ferramentas
+ * quebram o exceljs ("reading 'anchors'"), e o portal só precisa dos valores das células.
+ */
+export async function semDesenhos(arquivo: ArrayBuffer): Promise<ArrayBuffer> {
+  const zip = await JSZip.loadAsync(arquivo)
+  for (const nome of Object.keys(zip.files)) {
+    if (/^xl\/(drawings|charts)\//.test(nome)) {
+      zip.remove(nome) // o exceljs lê todo xl/drawings e quebra com esses gráficos
+    } else if (/^xl\/worksheets\/_rels\/.+\.rels$/.test(nome)) {
+      const xml = await zip.file(nome)!.async('string')
+      zip.file(nome, xml.replace(/<Relationship [^>]*\/(drawing|vmlDrawing)"[^>]*\/>/g, ''))
+    } else if (/^xl\/worksheets\/[^/]+\.xml$/.test(nome)) {
+      const xml = await zip.file(nome)!.async('string')
+      zip.file(nome, xml.replace(/<drawing [^>]*\/>/g, '').replace(/<legacyDrawing [^>]*\/>/g, ''))
+    }
+  }
+  return zip.generateAsync({ type: 'arraybuffer' })
+}
+
 export async function lerPlanilha(arquivo: ArrayBuffer): Promise<PlanilhaLida> {
   const wb = new ExcelJS.Workbook()
-  await wb.xlsx.load(arquivo)
+  await wb.xlsx.load(await semDesenhos(arquivo))
 
   const ws = wb.getWorksheet('Convidados')
   if (!ws) throw new Error('A planilha não tem a aba "Convidados".')
