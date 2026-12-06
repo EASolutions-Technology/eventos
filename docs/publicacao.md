@@ -117,6 +117,20 @@ Os links são enviados em **Convidados → Enviar por WhatsApp**, um toque por f
    "Abrir meu convite".
 6. Segure o ícone do app no Android: os atalhos **Painel** e **Portaria** abrem direto nessas telas.
 
+## Login dos noivos ou da portaria num iPhone com o app instalado (só se precisar)
+
+Hoje os noivos usam Android, onde a janela de login do Google funciona. No app instalado do iPhone o login vai
+por redirecionamento, e o Safari só o completa se o login vier do próprio domínio do site. O `vercel.json` já serve
+`/__/auth` pelo domínio; falta ligar:
+
+1. No [Google Cloud Console](https://console.cloud.google.com/apis/credentials?project=casamento-991cf), no cliente
+   OAuth "Web client (auto created by Google Service)", adicione o URI de redirecionamento
+   `https://casamento-alisson-thais.vercel.app/__/auth/handler`.
+2. Só depois, na Vercel, troque `VITE_FIREBASE_AUTH_DOMAIN` para `casamento-alisson-thais.vercel.app` e publique de
+   novo. Na ordem inversa, o login para de funcionar em todos os aparelhos.
+
+Pelo Safari, sem instalar o app, o painel funciona sem esses passos.
+
 ## Publicar na Play Store (opcional)
 
 O portal continua sendo o mesmo site; a Play Store só distribui um "atalho oficial" (Trusted Web Activity) que
