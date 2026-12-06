@@ -10,6 +10,7 @@ import {
   collection,
   collectionGroup,
   deleteDoc,
+  deleteField,
   doc,
   getDoc,
   getDocs,
@@ -189,6 +190,32 @@ describe('família desativada', () => {
     await assertFails(getDoc(doc(anon(), `familias/${TOFF}`)))
     await assertFails(getDocs(collection(anon(), `familias/${TOFF}/pessoas`)))
     await assertFails(updateDoc(pessoaRef(anon(), 'C0950', TOFF), { presenca: 'confirmado' }))
+  })
+})
+
+describe('idade da criança', () => {
+  beforeEach(async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), `familias/${T}/pessoas/C0010`), pessoa({ nome: 'Duda Criança', tipo: 'crianca', idade: 5, idadeNaPlanilha: 5 }))
+    })
+  })
+  it('convidado altera a idade da criança, de 0 a 17', async () => {
+    for (const i of [0, 17, 8]) await assertSucceeds(updateDoc(pessoaRef(anon(), 'C0010'), { idade: i }))
+  })
+  it('idade fora de 0–17, decimal ou texto é negada', async () => {
+    for (const i of [-1, 18, 2.5, '5']) await assertFails(updateDoc(pessoaRef(anon(), 'C0010'), { idade: i }))
+  })
+  it('idade em adulto é negada, apagar idade é negado, idadeNaPlanilha é negado', async () => {
+    await assertFails(updateDoc(pessoaRef(anon(), 'C0001'), { idade: 30 }))
+    await assertFails(updateDoc(pessoaRef(anon(), 'C0010'), { idade: deleteField() }))
+    await assertFails(updateDoc(pessoaRef(anon(), 'C0010'), { idadeNaPlanilha: 9 }))
+  })
+  it('pedido de criança exige idade; pedido de adulto não pode ter idade', async () => {
+    const base = { nome: 'Gui', presenca: 'confirmado', situacao: 'pendente', removida: false, origem: 'portal' }
+    await assertSucceeds(setDoc(pessoaRef(anon(), novoId), { ...base, tipo: 'crianca', idade: 4 }))
+    await assertFails(setDoc(pessoaRef(anon(), 'Pbbbbbbbbbbbbbbbbbbbb'), { ...base, tipo: 'crianca' }))
+    await assertFails(setDoc(pessoaRef(anon(), 'Pcccccccccccccccccccc'), { ...base, tipo: 'adulto', idade: 4 }))
+    await assertFails(setDoc(pessoaRef(anon(), 'Pdddddddddddddddddddd'), { ...base, tipo: 'crianca', idade: 18 }))
   })
 })
 

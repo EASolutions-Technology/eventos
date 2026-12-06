@@ -37,6 +37,8 @@ export interface Pessoa {
   nomeNaPlanilha?: string // pessoas criadas pelo portal não têm
   nomeAnterior?: string
   tipo: Tipo
+  idade?: number // só criança: 0 a 17 (0 = menos de 1 ano). Ausente = não informada
+  idadeNaPlanilha?: number
   presenca: Presenca
   situacao: Situacao
   removida: boolean

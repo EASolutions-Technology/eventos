@@ -159,3 +159,25 @@ def test_codigos_novos_continuam_do_maior(arquivos, tmp_path):
     assert ws2["O10"].value == "C0006"
     assert ws2["P10"].value == ws2["P5"].value
     assert r == {"codigos_criados": 1, "familias_criadas": 0}
+
+
+def test_cria_cabecalho_idade_sem_tocar_nas_linhas(arquivos):
+    ent, sai = arquivos
+    wb = load_workbook(ent)
+    wb["Convidados"]["Q6"] = 7  # idade já digitada pelo usuário
+    wb.save(ent)
+    preparar(str(ent), str(sai))
+    ws = load_workbook(sai)["Convidados"]
+    assert ws["Q4"].value == "Idade"
+    assert ws["Q6"].value == 7
+    assert ws["Q5"].value is None
+
+
+def test_cabecalho_q4_existente_e_mantido_com_aviso(arquivos):
+    ent, sai = arquivos
+    wb = load_workbook(ent)
+    wb["Convidados"]["Q4"] = "Outra coisa"
+    wb.save(ent)
+    r = preparar(str(ent), str(sai))
+    assert load_workbook(sai)["Convidados"]["Q4"].value == "Outra coisa"
+    assert r.get("aviso_q4")

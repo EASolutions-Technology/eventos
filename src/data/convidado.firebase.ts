@@ -1,6 +1,7 @@
 import { doc, collection, getDoc, onSnapshot, setDoc, Timestamp, updateDoc } from 'firebase/firestore'
 import { db } from './firebase'
 import { FalhaSalvar } from '../domain/erros'
+import { idadeValida } from '../domain/idade'
 import { normalizarNome } from '../domain/nome'
 import { novoCodigoPessoa } from '../domain/token'
 import type { ConfigPublica, Pessoa, Tipo } from '../domain/tipos'
@@ -118,13 +119,26 @@ export async function corrigirNome(token: string, pessoa: Pick<Pessoa, 'codigo' 
   )
 }
 
+export async function corrigirIdade(token: string, codigo: string, idade: number): Promise<void> {
+  if (!idadeValida(idade)) throw new Error('Idade inválida.')
+  await salvar(token, () => updateDoc(doc(db, `familias/${token}/pessoas/${codigo}`), { idade }))
+}
+
+export interface NovaPessoaDados {
+  nome: string
+  tipo: Tipo
+  idade?: number // só criança, de 0 a 17
+}
+
 /** Repetir com o mesmo código não cria duplicata (a regra aceita regravar sem mudança). */
-export async function pedirPessoa(token: string, nome: string, tipo: Tipo, codigo = novoCodigoPessoa()): Promise<string> {
-  const limpo = normalizarNome(nome)
+export async function pedirPessoa(token: string, dados: NovaPessoaDados, codigo = novoCodigoPessoa()): Promise<string> {
+  const limpo = normalizarNome(dados.nome)
   if (limpo === null) throw new Error('Nome inválido.')
+  if (dados.tipo === 'crianca' && !idadeValida(dados.idade)) throw new Error('Idade inválida.')
   await salvar(token, () =>
     setDoc(doc(db, `familias/${token}/pessoas/${codigo}`), {
-      nome: limpo, tipo, presenca: 'confirmado', situacao: 'pendente', removida: false, origem: 'portal',
+      nome: limpo, tipo: dados.tipo, presenca: 'confirmado', situacao: 'pendente', removida: false, origem: 'portal',
+      ...(dados.tipo === 'crianca' ? { idade: dados.idade } : {}),
     }),
   )
   return codigo

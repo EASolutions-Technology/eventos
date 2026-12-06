@@ -29,6 +29,9 @@ service cloud.firestore {
         || get(caminho).data.get('dataLimite', null) == null
         || request.time < get(caminho).data.get('dataLimite', null);
     }
+    function idadeOk(i) {
+      return i is int && i >= 0 && i <= 17;
+    }
     function nomeOk(n) {
       return n is string && n.size() <= 80 && n.trim().size() > 0;
     }
@@ -36,7 +39,7 @@ service cloud.firestore {
     // ---------- pessoas: o que o convidado pode fazer ----------
     function pedidoValido(codigo) {
       let d = request.resource.data;
-      return d.keys().hasOnly(['nome', 'tipo', 'presenca', 'situacao', 'removida', 'origem'])
+      return d.keys().hasOnly(['nome', 'tipo', 'presenca', 'situacao', 'removida', 'origem', 'idade'])
         && d.keys().hasAll(['nome', 'tipo', 'presenca', 'situacao', 'removida', 'origem'])
         && codigo.matches('^P[0-9A-Za-z]{20}$')
         && nomeOk(d.nome)
@@ -44,14 +47,17 @@ service cloud.firestore {
         && d.presenca in ['confirmado', 'nao', 'aguardando']
         && d.situacao == 'pendente'
         && d.removida == false
-        && d.origem == 'portal';
+        && d.origem == 'portal'
+        && ((d.tipo == 'adulto' && !('idade' in d))
+            || (d.tipo == 'crianca' && 'idade' in d && idadeOk(d.idade)));
     }
     function alteracaoValida() {
       let d = request.resource.data;
       let mudou = request.resource.data.diff(resource.data).affectedKeys();
       return resource.data.removida == false
         && resource.data.situacao != 'recusada'
-        && mudou.hasOnly(['presenca', 'nome', 'nomeAnterior'])
+        && mudou.hasOnly(['presenca', 'nome', 'nomeAnterior', 'idade'])
+        && (!mudou.hasAny(['idade']) || (resource.data.tipo == 'crianca' && idadeOk(d.get('idade', null))))
         && (!mudou.hasAny(['presenca']) || d.presenca in ['confirmado', 'nao'])
         && (!mudou.hasAny(['nomeAnterior']) || mudou.hasAny(['nome']))
         && (!mudou.hasAny(['nome'])

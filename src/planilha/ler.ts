@@ -1,5 +1,6 @@
 import ExcelJS from 'exceljs'
 import type { LinhaPlanilha } from '../domain/importacao'
+import { interpretarIdade } from '../domain/idade'
 import type { ConfigPublica } from '../domain/tipos'
 
 const PRIMEIRA = 5
@@ -98,7 +99,10 @@ export async function lerPlanilha(arquivo: ArrayBuffer): Promise<PlanilhaLida> {
 
   const ws = wb.getWorksheet('Convidados')
   if (!ws) throw new Error('A planilha não tem a aba "Convidados".')
+  const avisos: string[] = []
   const linhas: LinhaPlanilha[] = []
+  const temColunaIdade = texto(ws.getRow(4).getCell(17).value).normalize('NFD').replace(/\p{M}/gu, '').toLowerCase() === 'idade'
+  let idadeSemCabecalho = false
   for (let r = PRIMEIRA; r <= ULTIMA; r++) {
     const row = ws.getRow(r)
     const nome = texto(row.getCell(1).value)
@@ -120,11 +124,19 @@ export async function lerPlanilha(arquivo: ArrayBuffer): Promise<PlanilhaLida> {
       mesa: mesa.mesa,
       mesaProblema: mesa.problema,
     }
+    const bruto = row.getCell(17).value
+    if (!temColunaIdade) {
+      if (texto(bruto)) idadeSemCabecalho = true
+    } else {
+      const t = texto(desembrulhar(bruto))
+      const idade = interpretarIdade(t)
+      if (idade === 'invalida') extras.idadeTexto = t
+      else if (idade !== undefined) extras.idade = idade
+    }
     for (const [k, v] of Object.entries(extras)) if (v !== undefined) (l as unknown as Record<string, unknown>)[k] = v
     linhas.push(l)
   }
 
-  const avisos: string[] = []
   const evento: Partial<ConfigPublica> = { roteiro: [] }
   const portal = wb.getWorksheet('Portal')
   if (portal) {
@@ -162,5 +174,6 @@ export async function lerPlanilha(arquivo: ArrayBuffer): Promise<PlanilhaLida> {
     evento.roteiro = itens
   }
 
+  if (idadeSemCabecalho) avisos.push('Coluna Q tem valores, mas o cabeçalho Q4 não é "Idade": as idades não foram lidas.')
   return { linhas, evento, avisos }
 }

@@ -10,3 +10,4 @@ export const ouvirConfigPublica = m.ouvirConfigPublica as typeof real.ouvirConfi
 export const responder = m.responder
 export const corrigirNome = m.corrigirNome
 export const pedirPessoa = m.pedirPessoa
+export const corrigirIdade = m.corrigirIdade

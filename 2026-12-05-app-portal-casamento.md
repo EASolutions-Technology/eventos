@@ -36,7 +36,7 @@
 |---|---|---|---|
 | `config/publico` | `dataCivil, horaCivil?, igrejaData, igrejaNome?, igrejaEndereco?, festaHora, festaLocal?, festaEndereco?, roteiro: {hora, texto}[], mensagem, fotoDataUrl?, pixChave?, pixNome?, dataLimite?: Timestamp` | todos | noivos |
 | `familias/{token}` | `codigo, nome, ingressoId, ativa: boolean` | quem sabe o token (`get`); noivos e portaria (`list`) | noivos |
-| `familias/{token}/pessoas/{codigo}` | `nome, nomeNaPlanilha, nomeAnterior?, tipo: 'adulto'\|'crianca', presenca: 'aguardando'\|'confirmado'\|'nao', situacao: 'aprovada'\|'pendente'\|'recusada', removida: boolean` | quem sabe o token; noivos; portaria | noivos; convidado (limitado) |
+| `familias/{token}/pessoas/{codigo}` | `nome, nomeNaPlanilha?, nomeAnterior?, tipo: 'adulto'\|'crianca', idade?: 0–17 (só criança; 0 = menos de 1 ano), idadeNaPlanilha?, origem: 'planilha'\|'portal', movidaPara?, presenca: 'aguardando'\|'confirmado'\|'nao', situacao: 'aprovada'\|'pendente'\|'recusada', removida: boolean` | quem sabe o token; noivos; portaria | noivos; convidado (limitado) |
 | `privado/{codigoFamilia}` | `token, telefone?, convidadoDe?, mesa?` | noivos | noivos |
 | `ingressos/{ingressoId}` | `token, nomeFamilia, mesa?, entraram: number, primeiraEntrada?: Timestamp` | noivos, portaria | noivos; portaria (só `entraram`, `primeiraEntrada`) |
 | `presentes/{id}` | `titulo, tipo: 'item'\|'cota', quantidade, valorCota?, link?, ativo` | todos | noivos |

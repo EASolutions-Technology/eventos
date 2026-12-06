@@ -9,6 +9,7 @@ const m = vi.hoisted(() => ({
   responder: vi.fn(),
   corrigirNome: vi.fn(),
   pedirPessoa: vi.fn(),
+  corrigirIdade: vi.fn(),
   emitir: (_: unknown) => {},
   emitirConfig: (_: unknown) => {},
   parar: vi.fn(),
@@ -38,7 +39,7 @@ function abrir(token = TOKEN) {
 const mostrar = (estado: unknown) => act(() => m.emitir(estado))
 
 beforeEach(() => {
-  for (const f of [m.ouvirConvidado, m.ouvirConfigPublica, m.responder, m.corrigirNome, m.pedirPessoa, m.parar]) f.mockReset()
+  for (const f of [m.ouvirConvidado, m.ouvirConfigPublica, m.responder, m.corrigirNome, m.pedirPessoa, m.corrigirIdade, m.parar]) f.mockReset()
   m.ouvirConvidado.mockImplementation((_t: string, cb: (e: unknown) => void) => {
     m.emitir = cb
     return m.parar
@@ -49,6 +50,7 @@ beforeEach(() => {
   })
   m.responder.mockResolvedValue(undefined)
   m.corrigirNome.mockResolvedValue(undefined)
+  m.corrigirIdade.mockResolvedValue(undefined)
   m.pedirPessoa.mockResolvedValue('Pxxxxxxxxxxxxxxxxxxxx')
 })
 afterEach(() => vi.useRealTimers())
@@ -101,8 +103,11 @@ describe('Confirmação', () => {
     mostrar(ok([pessoa('C1', 'Ana')]))
     fireEvent.change(screen.getByLabelText('Nome de quem será adicionado'), { target: { value: 'Gui Teste' } })
     fireEvent.click(screen.getByLabelText('Criança'))
+    fireEvent.change(screen.getByLabelText(/Idade da criança/), { target: { value: '4' } })
     fireEvent.click(screen.getByRole('button', { name: 'Pedir inclusão' }))
-    await waitFor(() => expect(m.pedirPessoa).toHaveBeenCalledWith(TOKEN, 'Gui Teste', 'crianca', expect.stringMatching(/^P[0-9A-Za-z]{20}$/)))
+    await waitFor(() =>
+      expect(m.pedirPessoa).toHaveBeenCalledWith(TOKEN, { nome: 'Gui Teste', tipo: 'crianca', idade: 4 }, expect.stringMatching(/^P[0-9A-Za-z]{20}$/)),
+    )
     mostrar(ok([pessoa('C1', 'Ana'), pessoa('P1', 'Gui Teste', { situacao: 'pendente', origem: 'portal', presenca: 'confirmado' })]))
     const li = screen.getByText('Gui Teste').closest('li')!
     expect(within(li).getByText(/aguardando aprovação/)).toBeInTheDocument()
@@ -116,7 +121,52 @@ describe('Confirmação', () => {
     await screen.findByRole('alert')
     fireEvent.click(screen.getByRole('button', { name: 'Pedir inclusão' }))
     await waitFor(() => expect(m.pedirPessoa).toHaveBeenCalledTimes(2))
-    expect(m.pedirPessoa.mock.calls[0][3]).toBe(m.pedirPessoa.mock.calls[1][3])
+    expect(m.pedirPessoa.mock.calls[0][2]).toBe(m.pedirPessoa.mock.calls[1][2])
+  })
+  it('pedido de adulto não leva idade', async () => {
+    abrir()
+    mostrar(ok([pessoa('C1', 'Ana')]))
+    fireEvent.change(screen.getByLabelText('Nome de quem será adicionado'), { target: { value: 'Gui' } })
+    expect(screen.queryByLabelText(/Idade da criança/)).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Pedir inclusão' }))
+    await waitFor(() => expect(m.pedirPessoa).toHaveBeenCalledWith(TOKEN, { nome: 'Gui', tipo: 'adulto' }, expect.any(String)))
+  })
+  it('pedido de criança exige idade de 0 a 17', () => {
+    abrir()
+    mostrar(ok([pessoa('C1', 'Ana')]))
+    fireEvent.change(screen.getByLabelText('Nome de quem será adicionado'), { target: { value: 'Gui' } })
+    fireEvent.click(screen.getByLabelText('Criança'))
+    for (const v of ['', '18', '-1', '2.5']) {
+      fireEvent.change(screen.getByLabelText(/Idade da criança/), { target: { value: v } })
+      fireEvent.click(screen.getByRole('button', { name: 'Pedir inclusão' }))
+      expect(screen.getByRole('alert')).toHaveTextContent(/idade/i)
+    }
+    expect(m.pedirPessoa).not.toHaveBeenCalled()
+  })
+  it('criança mostra a idade; sem idade oferece "Informar idade"', () => {
+    abrir()
+    mostrar(ok([pessoa('C1', 'Duda', { tipo: 'crianca', idade: 5 }), pessoa('C2', 'Davi', { tipo: 'crianca' })]))
+    expect(screen.getByText(/5 anos/)).toBeInTheDocument()
+    expect(screen.getByText(/idade não informada/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Corrigir idade' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Informar idade' })).toBeInTheDocument()
+  })
+  it('informar a idade chama corrigirIdade; valor inválido é recusado sem chamar o banco', async () => {
+    abrir()
+    mostrar(ok([pessoa('C2', 'Davi', { tipo: 'crianca' })]))
+    fireEvent.click(screen.getByRole('button', { name: 'Informar idade' }))
+    fireEvent.change(screen.getByLabelText(/Idade \(anos\)/), { target: { value: '20' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar idade' }))
+    expect(screen.getByRole('alert')).toHaveTextContent(/idade/i)
+    expect(m.corrigirIdade).not.toHaveBeenCalled()
+    fireEvent.change(screen.getByLabelText(/Idade \(anos\)/), { target: { value: '7' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar idade' }))
+    await waitFor(() => expect(m.corrigirIdade).toHaveBeenCalledWith(TOKEN, 'C2', 7))
+  })
+  it('adulto não tem botão de idade', () => {
+    abrir()
+    mostrar(ok([pessoa('C1', 'Ana')]))
+    expect(screen.queryByRole('button', { name: /idade/i })).toBeNull()
   })
   it('removidas e recusadas não aparecem', () => {
     abrir()

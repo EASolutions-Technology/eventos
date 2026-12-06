@@ -11,7 +11,8 @@ const base = { situacao: 'aprovada', removida: false, origem: 'planilha', presen
 let pessoas: Pessoa[] = [
   { ...base, codigo: 'C0001', nome: 'Ana Exemplo', tipo: 'adulto' },
   { ...base, codigo: 'C0002', nome: 'Bruno Exemplo', tipo: 'adulto' },
-  { ...base, codigo: 'C0003', nome: 'Carla Exemplo', tipo: 'crianca' },
+  { ...base, codigo: 'C0003', nome: 'Carla Exemplo', tipo: 'crianca', idade: 6, idadeNaPlanilha: 6 },
+  { ...base, codigo: 'C0004', nome: 'Davi Exemplo', tipo: 'crianca' },
 ]
 const ouvintes = new Set<() => void>()
 const avisar = () => ouvintes.forEach((f) => f())
@@ -55,11 +56,19 @@ export async function corrigirNome(_t: string, pessoa: Pick<Pessoa, 'codigo' | '
   pessoas = pessoas.map((p) => (p.codigo === pessoa.codigo ? { ...p, nome, nomeAnterior: pessoa.nome } : p))
   avisar()
 }
-export async function pedirPessoa(_t: string, nome: string, tipo: Tipo, codigo = novoCodigoPessoa()) {
+export async function corrigirIdade(_t: string, codigo: string, idade: number) {
+  await espera()
+  pessoas = pessoas.map((p) => (p.codigo === codigo ? { ...p, idade } : p))
+  avisar()
+}
+export async function pedirPessoa(_t: string, dados: { nome: string; tipo: Tipo; idade?: number }, codigo = novoCodigoPessoa()) {
   await espera()
   pessoas = [
     ...pessoas.filter((p) => p.codigo !== codigo),
-    { codigo, nome: normalizarNome(nome) ?? nome, tipo, presenca: 'confirmado', situacao: 'pendente', removida: false, origem: 'portal' },
+    {
+      codigo, nome: normalizarNome(dados.nome) ?? dados.nome, tipo: dados.tipo, presenca: 'confirmado',
+      situacao: 'pendente', removida: false, origem: 'portal', ...(dados.tipo === 'crianca' ? { idade: dados.idade } : {}),
+    },
   ]
   avisar()
   return codigo

@@ -280,6 +280,86 @@ describe('link trocado e mudança de família', () => {
   })
 })
 
+describe('idade da criança', () => {
+  const crianca = (idade?: number, extra: Partial<LinhaPlanilha> = {}) =>
+    linha(7, 'C0003', 'F002', 'Carla Teste', { adultos: 0, criancas: 1, ...(idade !== undefined ? { idade } : {}), ...extra })
+  const ref = (b: Banco) => {
+    const tok = b.paraEstado().familias.find((f) => f.codigo === 'F002')!.token
+    return `familias/${tok}/pessoas/C0003`
+  }
+
+  it('pessoa nova grava idade e idadeNaPlanilha', () => {
+    const b = new Banco()
+    importar(b, [crianca(5)])
+    expect(b.docs.get(ref(b))).toMatchObject({ idade: 5, idadeNaPlanilha: 5 })
+  })
+  it('criança sem idade: um aviso agregado, sem erro', () => {
+    const p = planejarImportacao([crianca(), linha(8, 'C0004', 'F003', 'Davi Teste', { adultos: 0, criancas: 1 })], vazio(), undefined, gerar)
+    expect(p.erros).toEqual([])
+    expect(p.avisos.filter((a) => /sem idade/.test(a))).toHaveLength(1)
+    expect(p.avisos.join(' ')).toMatch(/2 crianças/)
+  })
+  it('idade inválida é erro e bloqueia', () => {
+    const p = planejarImportacao([crianca(undefined, { idadeTexto: 'cinco' })], vazio(), undefined, gerar)
+    expect(p.erros.join(' ')).toMatch(/Linha 7.*idade/)
+    expect(p.operacoes).toEqual([])
+  })
+  it('adulto com idade: aviso e o valor é ignorado', () => {
+    const b = new Banco()
+    const p = importar(b, [linha(5, 'C0001', 'F001', 'Ana Teste', { idade: 30 })])
+    expect(p.avisos.join(' ')).toMatch(/Linha 5.*adulto/)
+    const tok = b.paraEstado().familias[0].token
+    expect(b.docs.get(`familias/${tok}/pessoas/C0001`)).not.toHaveProperty('idade')
+  })
+  it('planilha muda e o convidado não corrigiu: atualiza', () => {
+    const b = new Banco()
+    importar(b, [crianca(5)])
+    const p = importar(b, [crianca(6)])
+    expect(p.alteradas).toEqual([{ codigo: 'C0003', campos: ['idade'] }])
+    expect(b.docs.get(ref(b))).toMatchObject({ idade: 6, idadeNaPlanilha: 6 })
+  })
+  it('convidado corrigiu a idade: é mantida e a planilha avisa', () => {
+    const b = new Banco()
+    importar(b, [crianca(5)])
+    b.docs.set(ref(b), { ...b.docs.get(ref(b))!, idade: 7 })
+    const p = importar(b, [crianca(5)])
+    expect(p.operacoes).toEqual([])
+    const p2 = importar(b, [crianca(4)])
+    expect(p2.avisos.join(' ')).toMatch(/C0003.*idade informada no portal mantida/)
+    expect(b.docs.get(ref(b))).toMatchObject({ idade: 7, idadeNaPlanilha: 4 })
+  })
+  it('convidado informou a idade e a planilha está vazia: nada muda, sem ruído', () => {
+    const b = new Banco()
+    importar(b, [crianca()])
+    b.docs.set(ref(b), { ...b.docs.get(ref(b))!, idade: 3 })
+    const p = importar(b, [crianca()])
+    expect(p.operacoes).toEqual([])
+    expect(p.avisos.join(' ')).not.toMatch(/mantida/)
+  })
+  it('planilha passa a dizer o mesmo valor do convidado: convergem', () => {
+    const b = new Banco()
+    importar(b, [crianca(5)])
+    b.docs.set(ref(b), { ...b.docs.get(ref(b))!, idade: 7 })
+    importar(b, [crianca(7)])
+    expect(b.docs.get(ref(b))).toMatchObject({ idade: 7, idadeNaPlanilha: 7 })
+    expect(importar(b, [crianca(8)]).alteradas).toEqual([{ codigo: 'C0003', campos: ['idade'] }])
+  })
+  it('mudar para adulto apaga idade e idadeNaPlanilha', () => {
+    const b = new Banco()
+    importar(b, [crianca(5)])
+    importar(b, [linha(7, 'C0003', 'F002', 'Carla Teste', { idade: 5 })])
+    expect(b.docs.get(ref(b))).not.toHaveProperty('idade')
+    expect(b.docs.get(ref(b))).not.toHaveProperty('idadeNaPlanilha')
+  })
+  it('mudar de família leva a idade', () => {
+    const b = new Banco()
+    importar(b, [crianca(5), linha(5, 'C0001', 'F001', 'Ana Teste')])
+    importar(b, [crianca(5, { codigoFamilia: 'F001' }), linha(5, 'C0001', 'F001', 'Ana Teste')])
+    const tok = b.paraEstado().familias.find((f) => f.codigo === 'F001')!.token
+    expect(b.docs.get(`familias/${tok}/pessoas/C0003`)).toMatchObject({ idade: 5, idadeNaPlanilha: 5, removida: false })
+  })
+})
+
 describe('evento', () => {
   it('não sobrescreve mensagem, foto, Pix nem dataLimite', () => {
     const b = new Banco()

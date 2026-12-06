@@ -14,6 +14,9 @@ export interface LinhaPlanilha {
   criancas: number
   /** Problema ao ler a mesa (fórmula): sem valor calculado ou erro do Excel. */
   mesaProblema?: 'sem_valor' | 'erro'
+  /** Idade da criança (0 a 17). Texto da planilha que não deu para entender fica em idadeTexto. */
+  idade?: number
+  idadeTexto?: string
 }
 
 export interface PessoaAtual extends Pessoa {
@@ -136,8 +139,15 @@ export function planejarImportacao(
     if (!Number.isInteger(l.adultos) || !Number.isInteger(l.criancas) || l.adultos + l.criancas !== 1) {
       erros.push(`Linha ${l.linha}: cada linha deve ter uma pessoa (adultos + crianças = 1).`)
     }
+    if (l.idadeTexto !== undefined) erros.push(`Linha ${l.linha}: idade inválida (use um número de 0 a 17, "5 anos" ou "6 meses").`)
+    if (l.criancas === 0 && l.idade !== undefined) avisos.push(`Linha ${l.linha}: idade informada para um adulto; foi ignorada.`)
     if (l.mesaProblema === 'erro') avisos.push(`Linha ${l.linha}: a mesa tem erro no Excel e foi tratada como vazia.`)
     if (l.mesaProblema === 'sem_valor') avisos.push(`Linha ${l.linha}: mesa sem valor calculado. Abra e salve a planilha no Excel.`)
+  }
+
+  const semIdade = linhas.filter((l) => l.criancas === 1 && l.idade === undefined && l.idadeTexto === undefined)
+  if (semIdade.length) {
+    avisos.push(`${semIdade.length} ${semIdade.length === 1 ? 'criança' : 'crianças'} sem idade na planilha (linhas ${semIdade.map((l) => l.linha).join(', ')}); o convidado pode informar.`)
   }
 
   const porFamilia = new Map<string, LinhaPlanilha[]>()
@@ -250,6 +260,7 @@ export function planejarImportacao(
   for (const l of linhasOrdenadas) {
     const fam = famPorCodigo.get(l.codigoFamilia)!
     const tipo = l.criancas === 1 ? 'crianca' : 'adulto'
+    const idadePlan = tipo === 'crianca' ? l.idade : undefined
     const cs = copias.get(l.codigo) ?? []
     const semMarca = cs.filter((c) => !c.movidaPara)
     // Cópias em famílias desativadas (link trocado) só valem se não houver outra.
@@ -266,7 +277,10 @@ export function planejarImportacao(
       plano.novas.push(l.codigo)
       pes3.push({
         caminho: `familias/${fam.token}/pessoas/${l.codigo}`,
-        dados: { nome: l.nome, nomeNaPlanilha: l.nome, tipo, presenca: 'aguardando', situacao: 'aprovada', removida: false, origem: 'planilha' },
+        dados: {
+          nome: l.nome, nomeNaPlanilha: l.nome, tipo, presenca: 'aguardando', situacao: 'aprovada', removida: false, origem: 'planilha',
+          ...(idadePlan !== undefined ? { idade: idadePlan, idadeNaPlanilha: idadePlan } : {}),
+        },
       })
       continue
     }
@@ -291,6 +305,24 @@ export function planejarImportacao(
       if (ativa.tipo !== tipo) { dados.tipo = tipo; campos.push('tipo') }
       if (ativa.removida) { dados.removida = false; campos.push('removida') }
       const apagar = ativa.movidaPara !== undefined ? ['movidaPara'] : []
+      const idadeCorrigida = ativa.idade !== undefined && ativa.idade !== ativa.idadeNaPlanilha
+      if (tipo === 'adulto') {
+        if (ativa.idade !== undefined) apagar.push('idade')
+        if (ativa.idadeNaPlanilha !== undefined) apagar.push('idadeNaPlanilha')
+      } else {
+        if (ativa.idadeNaPlanilha !== idadePlan) {
+          if (idadePlan === undefined) apagar.push('idadeNaPlanilha')
+          else dados.idadeNaPlanilha = idadePlan
+          if (idadeCorrigida) campos.push('idadeNaPlanilha')
+        }
+        if (!idadeCorrigida && ativa.idade !== idadePlan) {
+          if (idadePlan === undefined) apagar.push('idade')
+          else dados.idade = idadePlan
+          campos.push('idade')
+        } else if (idadeCorrigida && idadePlan !== undefined && ativa.idade !== idadePlan) {
+          avisos.push(`${l.codigo}: idade informada no portal mantida (${ativa.idade}); a planilha diz ${idadePlan}.`)
+        }
+      }
       if (Object.keys(dados).length || apagar.length) {
         pes3.push({ caminho: `familias/${fam.token}/pessoas/${l.codigo}`, dados, apagarCampos: apagar })
         if (campos.length) plano.alteradas.push({ codigo: l.codigo, campos })
@@ -301,7 +333,14 @@ export function planejarImportacao(
         situacao: ativa.situacao, removida: false, origem: 'planilha',
       }
       if (ativa.nomeAnterior !== undefined) dados.nomeAnterior = ativa.nomeAnterior
-      pes3.push({ caminho: `familias/${fam.token}/pessoas/${l.codigo}`, dados, apagarCampos: ['movidaPara'] })
+      const apagarMov = ['movidaPara']
+      const corrigidaMov = ativa.idade !== undefined && ativa.idade !== ativa.idadeNaPlanilha
+      const idadeFinal = tipo === 'adulto' ? undefined : corrigidaMov ? ativa.idade : idadePlan
+      if (idadeFinal !== undefined) dados.idade = idadeFinal
+      else apagarMov.push('idade')
+      if (idadePlan !== undefined) dados.idadeNaPlanilha = idadePlan
+      else apagarMov.push('idadeNaPlanilha')
+      pes3.push({ caminho: `familias/${fam.token}/pessoas/${l.codigo}`, dados, apagarCampos: apagarMov })
       plano.alteradas.push({ codigo: l.codigo, campos: ['familia'] })
     }
 

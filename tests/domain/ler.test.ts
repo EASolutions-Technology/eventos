@@ -38,6 +38,15 @@ describe('lerPlanilha (arquivo inventado)', () => {
   })
 })
 
+describe('idade da criança', () => {
+  it('lê a coluna Q quando o cabeçalho é "Idade"', async () => {
+    const { linhas, avisos } = await lerPlanilha(arquivo())
+    expect(linhas[2].idade).toBe(6) // Carla: "6 anos" no arquivo inventado
+    expect(linhas[0].idade).toBeUndefined()
+    expect(avisos).toEqual([])
+  })
+})
+
 describe('conversões', () => {
   it('data como texto e como Date dão o mesmo resultado', () => {
     expect(converterData('21/10/2028')).toBe('2028-10-21')

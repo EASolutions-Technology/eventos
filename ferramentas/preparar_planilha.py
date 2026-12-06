@@ -49,6 +49,12 @@ def preparar(caminho_entrada: str, caminho_saida: str) -> dict:
 
     _preencher_se_vazio(ws, "O4", "Código")
     _preencher_se_vazio(ws, "P4", "Código da família")
+    # Coluna Q: idade da criança. Só o cabeçalho; as linhas são do usuário.
+    aviso_q4 = None
+    if _vazio(ws["Q4"].value):
+        ws["Q4"] = "Idade"
+    elif str(ws["Q4"].value).strip().lower() != "idade":
+        aviso_q4 = "A célula Q4 já tem outro texto; a idade das crianças não será lida por ela."
 
     prox_cod = _maior(ws, COL_CODIGO, "C") + 1
     prox_fam = _maior(ws, COL_COD_FAM, "F") + 1
@@ -105,7 +111,10 @@ def preparar(caminho_entrada: str, caminho_saida: str) -> dict:
                 ro.cell(r, 5, "Não")
 
     wb.save(caminho_saida)
-    return {"codigos_criados": codigos_criados, "familias_criadas": familias_criadas}
+    resultado = {"codigos_criados": codigos_criados, "familias_criadas": familias_criadas}
+    if aviso_q4:
+        resultado["aviso_q4"] = aviso_q4
+    return resultado
 
 
 if __name__ == "__main__":
