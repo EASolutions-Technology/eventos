@@ -15,7 +15,7 @@ const TOK = (n: number) => `tok${String(n).padStart(29, '0')}`
 const fam = (n: number, nome: string) => ({ token: TOK(n), codigo: `F00${n}`, nome, ativa: true })
 const itens = montarLista(
   [fam(1, 'Fábio'), fam(2, 'Érico'), fam(3, 'Edu')],
-  [],
+  [{ token: TOK(1), codigo: 'C1', nome: 'Duda', tipo: 'crianca', idade: 5, presenca: 'aguardando', situacao: 'aprovada', removida: false, origem: 'planilha' } as any],
   { F001: { token: TOK(1), telefone: '(14) 99999-0000' }, F002: { token: TOK(2) } },
 )
 
@@ -51,6 +51,10 @@ describe('Convidados', () => {
     const hrefs = botoes.map((b) => b.getAttribute('href'))
     expect(hrefs.some((h) => h!.startsWith('https://wa.me/5514999990000?text='))).toBe(true)
     expect(hrefs.some((h) => h!.startsWith('https://wa.me/?text='))).toBe(true)
+  })
+  it('mostra a idade das crianças da família', () => {
+    render(<Convidados />)
+    expect(screen.getByText(/Duda \(5 anos\)/)).toBeInTheDocument()
   })
   it('o telefone não aparece escrito na tela', () => {
     render(<Convidados />)

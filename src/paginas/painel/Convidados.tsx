@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { ouvirFamilias, trocarLink } from '../../data/familias'
+import { formatarIdade } from '../../domain/idade'
 import { filtrarLista, type ItemLista } from '../../domain/lista'
 import { linkFamilia, linkWhatsApp, montarMensagem } from '../../domain/links'
 import Acesso from './Acesso'
@@ -34,6 +35,11 @@ function Cartao({ item }: { item: ItemLista }) {
         {item.pessoas.length} {item.pessoas.length === 1 ? 'pessoa' : 'pessoas'} · {r.confirmado} vão · {r.nao} não vão · {r.aguardando} sem resposta
         {r.pendentes > 0 && ` · ${r.pendentes} aguardando aprovação`}
       </p>
+      {item.pessoas.some((p) => p.tipo === 'crianca') && (
+        <p className="convidados__resumo">
+          Crianças: {item.pessoas.filter((p) => p.tipo === 'crianca').map((p) => `${p.nome} (${p.idade !== undefined ? formatarIdade(p.idade) : 'idade não informada'})`).join(', ')}
+        </p>
+      )}
       {item.privadoDesatualizado && <p className="convidados__aviso">Reimporte a planilha: o telefone está ligado a um link antigo.</p>}
       <p className="convidados__link">{link}</p>
       <div className="convidados__acoes">

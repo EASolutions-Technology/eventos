@@ -10,6 +10,8 @@ export interface ItemLista {
   codigo: string
   nome: string
   pessoas: PessoaComToken[]
+  /** Recusadas (não removidas): o noivo pode reaprovar. */
+  recusadas: PessoaComToken[]
   resumo: { confirmado: number; nao: number; aguardando: number; pendentes: number }
   telefone?: string
   privadoDesatualizado: boolean
@@ -29,6 +31,9 @@ export function montarLista(
       const visiveis = pessoas
         .filter((p) => p.token === f.token && !p.removida && p.situacao !== 'recusada')
         .sort((a, b) => a.codigo.localeCompare(b.codigo))
+      const recusadas = pessoas
+        .filter((p) => p.token === f.token && !p.removida && p.situacao === 'recusada')
+        .sort((a, b) => a.codigo.localeCompare(b.codigo))
       const resumo = { confirmado: 0, nao: 0, aguardando: 0, pendentes: 0 }
       for (const p of visiveis) {
         if (p.situacao === 'pendente') resumo.pendentes++
@@ -40,6 +45,7 @@ export function montarLista(
         codigo: f.codigo,
         nome: f.nome,
         pessoas: visiveis,
+        recusadas,
         resumo,
         telefone: priv?.telefone,
         privadoDesatualizado: !!priv && priv.token !== f.token,

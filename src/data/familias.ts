@@ -6,7 +6,7 @@ import { dividirEmLotes, igual, type Operacao } from '../domain/importacao'
 import { montarLista, type ItemLista } from '../domain/lista'
 import { planejarTroca, type DocComId } from '../domain/troca'
 import { novoToken } from '../domain/token'
-import type { Pessoa } from '../domain/tipos'
+import type { Pessoa, Presenca } from '../domain/tipos'
 
 type Estado = {
   familias: { token: string; codigo: string; nome: string; ativa: boolean }[]
@@ -89,6 +89,18 @@ export async function trocarLink(token: string): Promise<string> {
   await gravar([...mudou(p2, p3, 'pessoas'), ...mudou(r2, r3, 'reservas')])
   return novo
 }
+
+/** Alteração do noivo numa pessoa. Confere que a família ainda é a ativa (tela velha depois de trocar o link). */
+async function alterarPessoa(token: string, codigo: string, campos: Record<string, unknown>): Promise<void> {
+  await runTransaction(db, async (t) => {
+    const f = await t.get(doc(db, 'familias', token))
+    if (!f.exists() || f.data().ativa !== true) throw new Error('O link desta família foi trocado. Tente de novo.')
+    t.update(doc(db, `familias/${token}/pessoas/${codigo}`), campos)
+  })
+}
+
+export const alterarPresenca = (token: string, codigo: string, presenca: Presenca) => alterarPessoa(token, codigo, { presenca })
+export const decidir = (token: string, codigo: string, situacao: 'aprovada' | 'recusada') => alterarPessoa(token, codigo, { situacao })
 
 // Funções do convidado ficam em ./convidado (a tela do convidado não carrega o código do painel).
 export { responder, corrigirNome, pedirPessoa } from './convidado'
