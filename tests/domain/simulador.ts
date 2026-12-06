@@ -24,6 +24,10 @@ export class Banco {
 
   aplicar(ops: Operacao[]) {
     for (const op of ops) {
+      if (op.excluir) {
+        this.docs.delete(op.caminho)
+        continue
+      }
       const atual = { ...(this.docs.get(op.caminho) ?? {}), ...op.dados }
       for (const c of op.apagarCampos ?? []) delete atual[c]
       this.docs.set(op.caminho, atual)

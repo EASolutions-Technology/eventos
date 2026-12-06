@@ -1,12 +1,15 @@
 import { useMemo, useRef, useState } from 'react'
+import { baixarCopia } from '../../data/copia'
 import { aplicarImportacao, carregarEstado } from '../../data/importar'
 import { formatarIdade } from '../../domain/idade'
 import type { EstadoAtual, FamiliaPrevia, PlanoImportacao } from '../../domain/importacao'
-import { igual, planejarImportacao } from '../../domain/importacao'
+import { igual, planejarImportacao, planejarSubstituicao } from '../../domain/importacao'
+import { novoToken } from '../../domain/token'
 import { lerPlanilha } from '../../planilha/ler'
 
 type Etapa = 'inicio' | 'lendo' | 'previa' | 'gravando' | 'pronto' | 'falhou'
 type Filtro = 'todas' | 'nova' | 'alterada' | 'igual'
+type Modo = 'atualizar' | 'substituir'
 
 const semAcento = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`
@@ -19,12 +22,42 @@ export default function Importar() {
   const [filtro, setFiltro] = useState<Filtro>('todas')
   const lido = useRef<Awaited<ReturnType<typeof lerPlanilha>> | null>(null)
   const estadoInicial = useRef<EstadoAtual | null>(null)
+  const [modo, setModo] = useState<Modo>('atualizar')
+  const [palavra, setPalavra] = useState('')
+  const entendo = palavra === 'SUBSTITUIR'
+  // Em "substituir" os links novos sorteados são guardados, para a prévia e a gravação usarem os mesmos.
+  const sorteados = useRef<string[]>([])
+  const gerarLinks = () => {
+    let usados = 0
+    return () => {
+      if (usados >= sorteados.current.length) sorteados.current.push(novoToken())
+      return sorteados.current[usados++]
+    }
+  }
+  const montarPlano = (l: NonNullable<typeof lido.current>, estado: EstadoAtual, m: Modo) =>
+    m === 'substituir' ? planejarSubstituicao(l.linhas, estado, l.evento, gerarLinks()) : planejarImportacao(l.linhas, estado, l.evento)
 
-  const planejar = async (l: NonNullable<typeof lido.current>) => {
-    const estado = await carregarEstado()
+  const planejar = async (l: NonNullable<typeof lido.current>, m: Modo = modo) => {
+    const estado = await carregarEstado(m === 'substituir' ? { completo: true } : undefined)
     estadoInicial.current = estado
-    const p = planejarImportacao(l.linhas, estado, l.evento)
+    const p = montarPlano(l, estado, m)
     return { ...p, avisos: [...l.avisos, ...p.avisos] }
+  }
+
+  async function trocarModo(novo: Modo) {
+    setModo(novo)
+    setPalavra('')
+    if (!lido.current) return
+    setEtapa('lendo')
+    setMensagem('')
+    try {
+      sorteados.current = []
+      setPlano(await planejar(lido.current, novo))
+      setEtapa('previa')
+    } catch {
+      setMensagem('Não foi possível recalcular a prévia. Escolha o arquivo de novo.')
+      setEtapa('falhou')
+    }
   }
 
   async function escolher(arquivo: File | undefined) {
@@ -35,6 +68,8 @@ export default function Importar() {
     setFiltro('todas')
     try {
       lido.current = await lerPlanilha(await arquivo.arrayBuffer())
+      sorteados.current = []
+      setPalavra('')
       setPlano(await planejar(lido.current))
       setEtapa('previa')
     } catch (e) {
@@ -48,14 +83,24 @@ export default function Importar() {
     setEtapa('gravando')
     try {
       // Reler o portal: alguém pode ter respondido entre a prévia e a confirmação.
-      const estadoAgora = await carregarEstado()
+      const estadoAgora = await carregarEstado(modo === 'substituir' ? { completo: true } : undefined)
       if (estadoInicial.current && !igual(estadoAgora, estadoInicial.current)) {
         estadoInicial.current = estadoAgora
-        const p = planejarImportacao(lido.current!.linhas, estadoAgora, lido.current!.evento)
+        const p = montarPlano(lido.current!, estadoAgora, modo)
         setPlano({ ...p, avisos: [...lido.current!.avisos, ...p.avisos] })
+        setPalavra('') // as perdas mudaram: confirmar de novo
         setMensagem('O portal mudou enquanto você olhava a prévia. Confira de novo e confirme.')
         setEtapa('previa')
         return
+      }
+      if (modo === 'substituir') {
+        try {
+          await baixarCopia(estadoAgora) // antes de apagar: se falhar, nada é apagado
+        } catch {
+          setMensagem('Não foi possível baixar a cópia de segurança, então nada foi apagado. Tente de novo.')
+          setEtapa('previa')
+          return
+        }
       }
       await aplicarImportacao(plano)
       setEtapa('pronto')
@@ -99,7 +144,9 @@ export default function Importar() {
   }, [plano, busca, filtro])
 
   const resumo = plano?.resumo
-  const podeConfirmar = !!plano && plano.erros.length === 0 && plano.operacoes.length > 0 && etapa !== 'gravando'
+  const substituindo = modo === 'substituir'
+  const perdas = plano?.substituicao?.perdas
+  const podeConfirmar = !!plano && plano.erros.length === 0 && plano.operacoes.length > 0 && etapa !== 'gravando' && (!substituindo || entendo)
 
   return (
     <main className="importar">
@@ -110,6 +157,18 @@ export default function Importar() {
         </div>
       </div>
       <p className="painel__descricao">Escolha o arquivo do Excel com o Excel fechado. Nada é gravado antes de você confirmar.</p>
+
+      <fieldset className="importar__modo">
+        <legend>Como importar</legend>
+        <label className="importar__opcao">
+          <input type="radio" name="modo-importacao" checked={modo === 'atualizar'} disabled={etapa === 'gravando'} onChange={() => trocarModo('atualizar')} />
+          <span><strong>Atualizar</strong> (mantém as respostas): soma e corrige o que já existe, pelos códigos da planilha.</span>
+        </label>
+        <label className="importar__opcao">
+          <input type="radio" name="modo-importacao" checked={modo === 'substituir'} disabled={etapa === 'gravando'} onChange={() => trocarModo('substituir')} />
+          <span><strong>Substituir tudo</strong> (apaga a importação anterior): apaga famílias, pessoas, respostas, reservas e links antigos e grava só a planilha nova.</span>
+        </label>
+      </fieldset>
 
       <div className="importar__upload">
         <label htmlFor="arquivo-planilha">Arquivo da planilha</label>
@@ -129,6 +188,24 @@ export default function Importar() {
             <section aria-label="Erros" className="importar__bloco importar__bloco--erro">
               <h2>Erros: corrija a planilha e escolha o arquivo de novo ({plano.erros.length})</h2>
               <ul>{plano.erros.map((t, i) => <li key={i}>{t}</li>)}</ul>
+            </section>
+          )}
+
+          {substituindo && perdas && plano.erros.length === 0 && (
+            <section aria-label="Será apagado" className="importar__bloco importar__bloco--erro">
+              <h2>Será apagado e não dá para desfazer</h2>
+              <ul>
+                <li>{plural(perdas.familias, 'família', 'famílias')} e {plural(perdas.pessoas, 'pessoa', 'pessoas')} da importação anterior (os links antigos deixam de valer)</li>
+                <li>{plural(perdas.respostas, 'resposta de presença', 'respostas de presença')} e {plural(perdas.pedidosDoPortal, 'pedido de inclusão', 'pedidos de inclusão')} dos convidados</li>
+                <li>{plural(perdas.reservas, 'reserva de presente', 'reservas de presentes')}, {perdas.reservasPagas} {perdas.reservasPagas === 1 ? 'já paga' : 'já pagas'} ({plural(perdas.vagas, 'vaga', 'vagas')} voltam a ficar livres)</li>
+                <li>{plural(perdas.entradas, 'entrada registrada', 'entradas registradas')} na portaria</li>
+              </ul>
+              <p>Não são apagados: o evento (mensagem, foto, Pix, prazo), a lista de presentes e os acessos dos noivos.</p>
+              <p>Antes de apagar, o navegador baixa uma cópia de segurança (arquivo .json com telefones e respostas: guarde em lugar seguro).</p>
+              <div className="campo">
+                <label htmlFor="palavra-substituir">Digite SUBSTITUIR para confirmar (apaga os dados acima e gera links novos para todas as famílias)</label>
+                <input id="palavra-substituir" value={palavra} autoComplete="off" onChange={(e) => setPalavra(e.target.value)} />
+              </div>
             </section>
           )}
 

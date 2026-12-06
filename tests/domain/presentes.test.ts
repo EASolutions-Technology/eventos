@@ -38,3 +38,66 @@ describe('validarPresente', () => {
     expect(validarPresente({ ...ok, link: 'http://x.com' })).not.toEqual([])
   })
 })
+
+import { imagemSegura, lerValor, rotuloLoja } from '../../src/domain/presentes'
+
+describe('imagemSegura', () => {
+  it('só aceita https de mlstatic.com (e subdomínios)', () => {
+    expect(imagemSegura('https://http2.mlstatic.com/D_NQ_NP_123-F.webp')).toBe('https://http2.mlstatic.com/D_NQ_NP_123-F.webp')
+    expect(imagemSegura('https://mlstatic.com/a.jpg')).toBeDefined()
+  })
+  it('recusa http, outros hosts, parecidos, javascript, espaços e endereço longo', () => {
+    for (const u of [
+      'http://http2.mlstatic.com/a.jpg', 'https://exemplo.com/a.jpg', 'https://mlstatic.com.golpe.com/a.jpg',
+      'https://notmlstatic.com/a.jpg', 'javascript:alert(1)', 'https://http2.mlstatic.com/a b.jpg', '',
+      'https://http2.mlstatic.com/' + 'a'.repeat(500),
+    ]) expect(imagemSegura(u)).toBeUndefined()
+    expect(imagemSegura(undefined)).toBeUndefined()
+  })
+})
+
+describe('rotuloLoja', () => {
+  it('Mercado Livre pelos domínios conhecidos', () => {
+    for (const u of ['https://produto.mercadolivre.com.br/MLB-123', 'https://www.mercadolivre.com.br/x', 'https://mercadolibre.com/x', 'https://articulo.mercadolibre.com.ar/x', 'https://meli.la/abc']) {
+      expect(rotuloLoja(u)).toBe('Ver no Mercado Livre')
+    }
+  })
+  it('outras lojas e domínios enganosos viram "Ver na loja"', () => {
+    for (const u of ['https://www.amazon.com.br/x', 'https://mercadolivre.com.br.golpe.com/x', 'https://notmeli.la/x', 'texto']) {
+      expect(rotuloLoja(u)).toBe('Ver na loja')
+    }
+  })
+})
+
+describe('lerValor', () => {
+  it('entende formatos brasileiros', () => {
+    expect(lerValor('150')).toBe(150)
+    expect(lerValor('150,5')).toBe(150.5)
+    expect(lerValor('1.234,56')).toBe(1234.56)
+    expect(lerValor('R$ 1.234,56')).toBe(1234.56)
+    expect(lerValor('99.90')).toBe(99.9)
+  })
+  it('vazio dá undefined; lixo dá NaN', () => {
+    expect(lerValor('')).toBeUndefined()
+    expect(lerValor('  ')).toBeUndefined()
+    expect(lerValor('abc')).toBeNaN()
+  })
+})
+
+describe('validarPresente: valor, imagem e presente novo', () => {
+  const base = { titulo: 'Panelas', tipo: 'item' as const, quantidade: 1 }
+  it('valor fora de 0 a 1.000.000 é erro', () => {
+    expect(validarPresente({ ...base, valor: 0 })).not.toEqual([])
+    expect(validarPresente({ ...base, valor: 1_000_001 })).not.toEqual([])
+    expect(validarPresente({ ...base, valor: 199.9 })).toEqual([])
+  })
+  it('imagem que não é do Mercado Livre é erro', () => {
+    expect(validarPresente({ ...base, imagem: 'https://exemplo.com/a.jpg' }).join(' ')).toMatch(/imagem/i)
+    expect(validarPresente({ ...base, imagem: 'https://http2.mlstatic.com/a.jpg' })).toEqual([])
+  })
+  it('presente novo exige imagem, link e valor; edição de presente antigo não', () => {
+    expect(validarPresente(base, { novo: true }).length).toBeGreaterThanOrEqual(3)
+    expect(validarPresente(base)).toEqual([])
+    expect(validarPresente({ ...base, imagem: 'https://http2.mlstatic.com/a.jpg', link: 'https://meli.la/x', valor: 10 }, { novo: true })).toEqual([])
+  })
+})

@@ -303,7 +303,11 @@ describe('noivos e portaria', () => {
     const intruso = google('intruso@teste.com').firestore()
     await assertFails(setDoc(doc(intruso, 'autorizados/intruso@teste.com'), { papel: 'noivo' }))
   })
-  it('apagar família é negado até para o noivo', async () => {
-    await assertFails(deleteDoc(doc(google('noivo@teste.com').firestore(), `familias/${T}`)))
+  it('só o noivo apaga família e pessoa (substituir a importação); portaria e convidado não', async () => {
+    await assertFails(deleteDoc(doc(anon(), `familias/${T}`)))
+    await assertFails(deleteDoc(doc(google('porta@teste.com').firestore(), `familias/${T}`)))
+    await assertFails(deleteDoc(pessoaRef(google('porta@teste.com').firestore(), 'C0001')))
+    await assertSucceeds(deleteDoc(pessoaRef(google('noivo@teste.com').firestore(), 'C0001')))
+    await assertSucceeds(deleteDoc(doc(google('noivo@teste.com').firestore(), `familias/${T}`)))
   })
 })

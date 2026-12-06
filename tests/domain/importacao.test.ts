@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import {
   dividirEmLotes,
   planejarImportacao,
+  planejarSubstituicao,
   type EstadoAtual,
   type LinhaPlanilha,
 } from '../../src/domain/importacao'
@@ -414,6 +415,117 @@ describe('prévia detalhada', () => {
     expect(avisosMesa).toHaveLength(1)
     expect(avisosMesa[0]).toMatch(/5 linhas/)
     expect(avisosMesa[0]).toMatch(/Ctrl\+S|salve/)
+  })
+})
+
+describe('substituir a importação anterior', () => {
+  const antigas = [
+    linha(5, 'C0001', 'F001', 'Ana Antiga', { familia: 'Grupo Velho', telefone: '11900000001' }),
+    linha(6, 'C0002', 'F002', 'Bruno Antigo', { familia: 'Outro Velho' }),
+    linha(7, 'C0003', 'F003', 'Carla Antiga', { adultos: 0, criancas: 1 }),
+  ]
+  const novas = [
+    linha(5, 'C0001', 'F001', 'Thais Nova', { familia: 'Noivos' }),
+    linha(6, 'C0002', 'F001', 'Alisson Novo', { familia: 'Noivos' }),
+  ]
+  const estadoComDados = () => {
+    const b = new Banco()
+    importar(b, antigas)
+    const e = b.paraEstado()
+    // respostas, reserva e vaga já existentes
+    e.familias[0].pessoas[0].presenca = 'confirmado'
+    e.reservas = [`familias/${e.familias[0].token}/reservas/p1_0`]
+    e.vagas = ['presentes/p1/vagas/0']
+    e.ingressos[e.familias[0].ingressoId] = { ...e.ingressos[e.familias[0].ingressoId], entraram: 2 }
+    return e
+  }
+
+  it('apaga famílias, pessoas, privado, ingressos, reservas e vagas antigos e grava só a planilha nova', () => {
+    const atual = estadoComDados()
+    const plano = planejarSubstituicao(novas, atual, evento, gerar)
+    expect(plano.erros).toEqual([])
+    const b = Banco.de(atual)
+    b.aplicar(plano.operacoes)
+    const e = b.paraEstado()
+    expect(e.familias).toHaveLength(1)
+    expect(e.familias[0]).toMatchObject({ codigo: 'F001', nome: 'Noivos' })
+    expect(e.familias[0].pessoas.map((p) => p.nome).sort()).toEqual(['Alisson Novo', 'Thais Nova'])
+    expect(Object.keys(e.privado)).toEqual(['F001'])
+    expect(Object.keys(e.ingressos)).toHaveLength(1)
+    expect([...b.docs.keys()].some((k) => k.includes('reservas') || k.includes('vagas'))).toBe(false)
+    for (const p of e.familias[0].pessoas) expect(p).toMatchObject({ presenca: 'aguardando', situacao: 'aprovada', removida: false })
+  })
+  it('famílias novas ganham links novos, diferentes dos antigos (os antigos deixam de valer)', () => {
+    const atual = estadoComDados()
+    const antigos = new Set(atual.familias.flatMap((f) => [f.token, f.ingressoId]))
+    const plano = planejarSubstituicao(novas, atual, evento, gerar)
+    const b = Banco.de(atual)
+    b.aplicar(plano.operacoes)
+    const f = b.paraEstado().familias[0]
+    expect(antigos.has(f.token)).toBe(false)
+    expect(antigos.has(f.ingressoId)).toBe(false)
+  })
+  it('conta o que será perdido: respostas, pedidos do portal, reservas, vagas e entradas', () => {
+    const atual = estadoComDados()
+    atual.familias[1].pessoas.push({ codigo: 'Pabcdefghijklmnopqrs', nome: 'Gui', tipo: 'adulto', presenca: 'confirmado', situacao: 'pendente', removida: false, origem: 'portal', token: atual.familias[1].token } as never)
+    const p = planejarSubstituicao(novas, atual, evento, gerar)
+    expect(p.substituicao!.perdas).toEqual({ familias: 3, pessoas: 4, respostas: 2, pedidosDoPortal: 1, reservas: 1, reservasPagas: 0, vagas: 1, entradas: 2 })
+  })
+  it('as exclusões vêm antes das gravações, e filhos antes dos pais', () => {
+    const atual = estadoComDados()
+    const ops = planejarSubstituicao(novas, atual, evento, gerar).operacoes
+    const ultimaExclusao = ops.map((o) => !!o.excluir).lastIndexOf(true)
+    const primeiraGravacao = ops.findIndex((o) => !o.excluir)
+    expect(ultimaExclusao).toBeLessThan(primeiraGravacao)
+    const pos = (frag: string) => ops.findIndex((o) => o.excluir && o.caminho.includes(frag))
+    expect(pos('/pessoas/')).toBeLessThan(ops.findIndex((o) => o.excluir && /^familias\/[^/]+$/.test(o.caminho)))
+    expect(pos('/reservas/')).toBeLessThan(ops.findIndex((o) => o.excluir && /^familias\/[^/]+$/.test(o.caminho)))
+  })
+  it('não apaga o evento (mensagem, foto, Pix) nem nada fora da importação', () => {
+    const atual = estadoComDados()
+    atual.config = { mensagem: 'Oi', pixChave: 'k', dataCivil: '2028-10-21', igrejaData: '2028-10-28T11:00:00-03:00', festaHora: '12:00', roteiro: [] }
+    const ops = planejarSubstituicao(novas, atual, evento, gerar).operacoes
+    expect(ops.filter((o) => o.excluir).every((o) => /^(familias|privado|ingressos)\//.test(o.caminho) || /^presentes\/[^/]+\/vagas\//.test(o.caminho))).toBe(true)
+    expect(ops.some((o) => o.excluir && (o.caminho.startsWith('config') || o.caminho.startsWith('autorizados') || /^presentes\/[^/]+$/.test(o.caminho)))).toBe(false)
+    const b = Banco.de(atual)
+    b.aplicar(ops)
+    expect(b.docs.get('config/publico')).toMatchObject({ mensagem: 'Oi', pixChave: 'k' })
+  })
+  it('planilha sem nenhuma pessoa é erro e nada é apagado', () => {
+    const atual = estadoComDados()
+    const plano = planejarSubstituicao([linha(5, '', '', ''), linha(6, '', '', '')], atual, evento, gerar)
+    expect(plano.erros.join(' ')).toMatch(/nenhuma pessoa/i)
+    expect(plano.operacoes).toEqual([])
+    expect(plano.substituicao).toBeUndefined()
+  })
+  it('planilha com bem menos pessoas que a atual gera um aviso forte', () => {
+    const atual = estadoComDados() // 3 pessoas
+    const plano = planejarSubstituicao([novas[0]], atual, evento, gerar) // 1 pessoa: menos da metade
+    expect(plano.avisos.join(' ')).toMatch(/bem menos pessoas/i)
+    const normal = planejarSubstituicao(novas, atual, evento, gerar) // 2 de 3
+    expect(normal.avisos.join(' ')).not.toMatch(/bem menos pessoas/i)
+  })
+  it('conta as reservas já pagas separadamente', () => {
+    const atual = estadoComDados()
+    atual.reservasPagas = 1
+    expect(planejarSubstituicao(novas, atual, evento, gerar).substituicao!.perdas.reservasPagas).toBe(1)
+  })
+  it('com erros na planilha nada é apagado', () => {
+    const atual = estadoComDados()
+    const plano = planejarSubstituicao([linha(5, 'C0001', 'F001', 'A'), linha(9, 'C0001', 'F002', 'B')], atual, evento, gerar)
+    expect(plano.erros.length).toBeGreaterThan(0)
+    expect(plano.operacoes).toEqual([])
+  })
+  it('refazer depois de falha no meio converge para o mesmo resultado', () => {
+    const atual = estadoComDados()
+    const b = Banco.de(atual)
+    const p1 = planejarSubstituicao(novas, b.paraEstado(), evento, gerar)
+    b.aplicar(p1.operacoes.slice(0, Math.floor(p1.operacoes.length / 2)))
+    const p2 = planejarSubstituicao(novas, b.paraEstado(), evento, gerar)
+    b.aplicar(p2.operacoes)
+    const e = b.paraEstado()
+    expect(e.familias).toHaveLength(1)
+    expect(e.familias[0].pessoas).toHaveLength(2)
   })
 })
 

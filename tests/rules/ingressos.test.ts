@@ -87,7 +87,7 @@ describe('regras do ingresso', () => {
     await env.withSecurityRulesDisabled(async (ctx) => updateDoc(doc(ctx.firestore(), `ingressos/${ING}`), { entraram: 3 }))
     await assertSucceeds(updateDoc(ref(noivo()), { entraram: 1 }))
     await assertSucceeds(setDoc(doc(noivo(), 'ingressos/novo'), { token: 'x', nomeFamilia: 'y', entraram: 0 }))
-    await assertFails(deleteDoc(ref(noivo())))
+    await assertSucceeds(deleteDoc(ref(noivo()))) // o noivo apaga ao substituir a importação
   })
 })
 

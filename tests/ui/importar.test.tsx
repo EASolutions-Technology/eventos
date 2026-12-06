@@ -3,11 +3,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { EstadoAtual, LinhaPlanilha } from '../../src/domain/importacao'
 
 const m = vi.hoisted(() => ({
+  baixarCopia: vi.fn(),
   lerPlanilha: vi.fn(),
   carregarEstado: vi.fn(),
   aplicarImportacao: vi.fn(),
 }))
 vi.mock('../../src/planilha/ler', () => ({ lerPlanilha: m.lerPlanilha }))
+vi.mock('../../src/data/copia', () => ({ baixarCopia: m.baixarCopia }))
 vi.mock('../../src/data/importar', () => ({ carregarEstado: m.carregarEstado, aplicarImportacao: m.aplicarImportacao }))
 
 import Importar from '../../src/paginas/painel/Importar'
@@ -37,6 +39,7 @@ beforeEach(() => {
   m.lerPlanilha.mockReset()
   m.carregarEstado.mockReset().mockResolvedValue(vazio())
   m.aplicarImportacao.mockReset().mockResolvedValue(undefined)
+  m.baixarCopia.mockReset()
 })
 
 describe('Importar: prévia', () => {
@@ -144,3 +147,100 @@ describe('Importar: prévia', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(/aba "Convidados"/)
   })
 })
+
+describe('Importar: modo "Substituir tudo"', () => {
+  const comDados = (): EstadoAtual => ({
+    familias: [
+      { token: 'tk1', codigo: 'F001', nome: 'Grupo Velho', ingressoId: 'ing1', ativa: true, pessoas: [
+        { codigo: 'C0001', nome: 'Ana Antiga', tipo: 'adulto', presenca: 'confirmado', situacao: 'aprovada', removida: false, origem: 'planilha', token: 'tk1' } as never,
+        { codigo: 'C0002', nome: 'Bia Antiga', tipo: 'adulto', presenca: 'nao', situacao: 'aprovada', removida: false, origem: 'planilha', token: 'tk1' } as never,
+      ] },
+    ],
+    privado: { F001: { token: 'tk1' } }, ingressos: { ing1: { token: 'tk1', nomeFamilia: 'Grupo Velho', entraram: 0 } },
+    config: null, reservas: ['familias/tk1/reservas/p1_0'], vagas: ['presentes/p1/vagas/0'],
+  })
+
+  it('o modo padrão é atualizar, que mantém as respostas', async () => {
+    await escolher()
+    expect(screen.getByRole('radio', { name: /Atualizar/ })).toBeChecked()
+    expect(screen.queryByRole('region', { name: 'Será apagado' })).toBeNull()
+  })
+  it('escolher "Substituir tudo" mostra o que será apagado, em números', async () => {
+    m.carregarEstado.mockResolvedValue(comDados())
+    await escolher()
+    fireEvent.click(screen.getByRole('radio', { name: /Substituir tudo/ }))
+    const aviso = await screen.findByRole('region', { name: 'Será apagado' })
+    expect(aviso).toHaveTextContent(/1 família/)
+    expect(aviso).toHaveTextContent(/2 pessoas/)
+    expect(aviso).toHaveTextContent(/2 respostas/)
+    expect(aviso).toHaveTextContent(/1 reserva/)
+    expect(m.carregarEstado).toHaveBeenLastCalledWith({ completo: true })
+  })
+  it('só confirma depois de marcar que entende que será apagado', async () => {
+    m.carregarEstado.mockResolvedValue(comDados())
+    await escolher()
+    fireEvent.click(screen.getByRole('radio', { name: /Substituir tudo/ }))
+    const botao = await screen.findByRole('button', { name: 'Confirmar importação' })
+    expect(botao).toBeDisabled()
+    fireEvent.change(screen.getByLabelText(/Digite SUBSTITUIR/), { target: { value: 'substituir ' } })
+    expect(botao).toBeDisabled() // tem que ser a palavra exata
+    fireEvent.change(screen.getByLabelText(/Digite SUBSTITUIR/), { target: { value: 'SUBSTITUIR' } })
+    expect(botao).toBeEnabled()
+    fireEvent.click(botao)
+    await waitFor(() => expect(m.aplicarImportacao).toHaveBeenCalled())
+    expect(m.baixarCopia).toHaveBeenCalledTimes(1) // cópia de segurança antes de apagar
+    expect(m.baixarCopia.mock.invocationCallOrder[0]).toBeLessThan(m.aplicarImportacao.mock.invocationCallOrder[0])
+    const plano = m.aplicarImportacao.mock.calls[0][0]
+    expect(plano.operacoes.some((o: { excluir?: boolean }) => o.excluir)).toBe(true)
+    expect(await screen.findByText(/Importação concluída/)).toBeInTheDocument()
+  })
+  it('no modo substituir todas as famílias da planilha aparecem como novas', async () => {
+    m.carregarEstado.mockResolvedValue(comDados())
+    await escolher()
+    fireEvent.click(screen.getByRole('radio', { name: /Substituir tudo/ }))
+    expect(await screen.findByRole('button', { name: /Novas \(3\)/ })).toBeInTheDocument()
+  })
+  it('voltar para "Atualizar" some com o aviso e libera o botão sem a caixa', async () => {
+    m.carregarEstado.mockResolvedValue(comDados())
+    await escolher()
+    fireEvent.click(screen.getByRole('radio', { name: /Substituir tudo/ }))
+    await screen.findByRole('region', { name: 'Será apagado' })
+    fireEvent.click(screen.getByRole('radio', { name: /Atualizar/ }))
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Será apagado' })).toBeNull())
+    expect(screen.queryByLabelText(/Digite SUBSTITUIR/)).toBeNull()
+  })
+  it('mostra quantas reservas de presentes já estão pagas', async () => {
+    m.carregarEstado.mockResolvedValue({ ...comDados(), reservasPagas: 1 })
+    await escolher()
+    fireEvent.click(screen.getByRole('radio', { name: /Substituir tudo/ }))
+    expect(await screen.findByRole('region', { name: 'Será apagado' })).toHaveTextContent(/1 já paga/)
+  })
+  it('se a cópia de segurança falhar, nada é apagado', async () => {
+    m.carregarEstado.mockResolvedValue(comDados())
+    m.baixarCopia.mockRejectedValue(new Error('x'))
+    await escolher()
+    fireEvent.click(screen.getByRole('radio', { name: /Substituir tudo/ }))
+    await screen.findByRole('region', { name: 'Será apagado' })
+    fireEvent.change(screen.getByLabelText(/Digite SUBSTITUIR/), { target: { value: 'SUBSTITUIR' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar importação' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(/cópia de segurança/i)
+    expect(m.aplicarImportacao).not.toHaveBeenCalled()
+  })
+  it('os botões de modo ficam desativados durante a gravação', async () => {
+    m.aplicarImportacao.mockReturnValue(new Promise(() => {}))
+    await escolher()
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar importação' }))
+    await waitFor(() => expect(screen.getByRole('radio', { name: /Atualizar/ })).toBeDisabled())
+  })
+  it('planilha com erro no modo substituir: nada será apagado e o botão fica desativado', async () => {
+    m.carregarEstado.mockResolvedValue(comDados())
+    m.lerPlanilha.mockResolvedValue({ linhas: [linha(5, 'C0001', 'F001', 'A'), linha(9, 'C0001', 'F002', 'B')], evento, avisos: [] })
+    render(<Importar />)
+    fireEvent.click(screen.getByRole('radio', { name: /Substituir tudo/ }))
+    fireEvent.change(screen.getByLabelText('Arquivo da planilha'), { target: { files: [new File([new Uint8Array([1])], 'p.xlsx')] } })
+    await screen.findByRole('region', { name: 'Erros' })
+    expect(screen.getByRole('button', { name: 'Confirmar importação' })).toBeDisabled()
+    expect(screen.queryByRole('region', { name: 'Será apagado' })).toBeNull()
+  })
+})
+

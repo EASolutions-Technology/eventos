@@ -44,6 +44,11 @@ export interface EstadoAtual {
   privado: Record<string, PrivadoAtual>
   ingressos: Record<string, IngressoAtual>
   config: Partial<ConfigPublica> | null
+  /** Só para "substituir tudo": caminhos das reservas (familias/{token}/reservas/{id}) e das vagas ocupadas. */
+  reservas?: string[]
+  vagas?: string[]
+  /** Quantas dessas reservas já estão marcadas como pagas. */
+  reservasPagas?: number
 }
 
 /** Uma gravação com merge: campos de `dados` são escritos, os de `apagarCampos` removidos. */
@@ -51,6 +56,23 @@ export interface Operacao {
   caminho: string
   dados: Record<string, unknown>
   apagarCampos?: string[]
+  /** Apaga o documento inteiro (só no modo "substituir tudo"). */
+  excluir?: boolean
+}
+
+/** O que a substituição vai apagar, para o noivo ver antes de confirmar. */
+export interface PerdasSubstituicao {
+  familias: number
+  pessoas: number
+  /** Pessoas que já responderam "vou" ou "não vou". */
+  respostas: number
+  pedidosDoPortal: number
+  reservas: number
+  /** Das reservas, quantas já foram marcadas como pagas. */
+  reservasPagas: number
+  vagas: number
+  /** Soma das pessoas que já entraram na festa. */
+  entradas: number
 }
 
 export interface PessoaPrevia {
@@ -96,6 +118,8 @@ export interface PlanoImportacao {
   /** Para a tela de prévia: totais, famílias com nomes e quem será marcado como removido. */
   resumo: ResumoPrevia
   familias: FamiliaPrevia[]
+  /** Presente só no modo "substituir tudo". */
+  substituicao?: { perdas: PerdasSubstituicao }
   removidasDetalhe: { codigo: string; nome: string; familia: string }[]
 }
 
@@ -468,5 +492,59 @@ export function planejarImportacao(
     const fam = atual.familias.find((x) => x.token === copia?.token)
     return { codigo, nome: copia?.nome ?? codigo, familia: fam?.nome ?? '' }
   })
+  return plano
+}
+
+/**
+ * "Substituir tudo": apaga a importação anterior (famílias, pessoas, telefones, ingressos, reservas
+ * e vagas) e grava a planilha como se fosse a primeira vez. Não mexe em evento, presentes, acessos.
+ * Todos os links antigos deixam de valer e as famílias recebem links novos.
+ * Se a planilha tem erros, nada é apagado.
+ */
+export function planejarSubstituicao(
+  linhas: LinhaPlanilha[],
+  atual: EstadoAtual,
+  evento?: Partial<ConfigPublica>,
+  gerar: () => string = novoToken,
+): PlanoImportacao {
+  const plano = planejarImportacao(linhas, { familias: [], privado: {}, ingressos: {}, config: atual.config }, evento, gerar)
+  if (plano.erros.length) return plano
+  if (plano.resumo.pessoas === 0) {
+    plano.erros.push('A planilha não tem nenhuma pessoa. Por segurança, nada será apagado.')
+    plano.operacoes = []
+    return plano
+  }
+  const pessoasAtuais = atual.familias.reduce((n, f) => n + f.pessoas.filter((p) => !p.removida).length, 0)
+  if (pessoasAtuais > 0 && plano.resumo.pessoas < pessoasAtuais / 2) {
+    plano.avisos.push(`A planilha tem bem menos pessoas (${plano.resumo.pessoas}) do que o portal hoje (${pessoasAtuais}). Confira se é o arquivo certo antes de substituir.`)
+  }
+
+  const excluir = (caminho: string): Operacao => ({ caminho, dados: {}, excluir: true })
+  const pessoas = atual.familias.flatMap((f) => f.pessoas.map((p) => `familias/${f.token}/pessoas/${p.codigo}`))
+  const reservas = atual.reservas ?? []
+  const vagas = atual.vagas ?? []
+  // filhos antes dos pais; o que a planilha vai recriar por último
+  const exclusoes = [
+    ...reservas.map(excluir),
+    ...vagas.map(excluir),
+    ...pessoas.map(excluir),
+    ...atual.familias.map((f) => excluir(`familias/${f.token}`)),
+    ...Object.keys(atual.privado).map((c) => excluir(`privado/${c}`)),
+    ...Object.keys(atual.ingressos).map((i) => excluir(`ingressos/${i}`)),
+  ]
+  const todas = atual.familias.flatMap((f) => f.pessoas)
+  plano.operacoes = [...exclusoes, ...plano.operacoes]
+  plano.substituicao = {
+    perdas: {
+      familias: atual.familias.length,
+      pessoas: todas.length,
+      respostas: todas.filter((p) => p.presenca !== 'aguardando').length,
+      pedidosDoPortal: todas.filter((p) => p.origem === 'portal').length,
+      reservas: reservas.length,
+      reservasPagas: atual.reservasPagas ?? 0,
+      vagas: vagas.length,
+      entradas: Object.values(atual.ingressos).reduce((n, i) => n + (i.entraram ?? 0), 0),
+    },
+  }
   return plano
 }

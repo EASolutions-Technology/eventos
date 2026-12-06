@@ -4,7 +4,11 @@ import { dividirEmLotes, type EstadoAtual, type PlanoImportacao } from '../domai
 import type { Familia, Pessoa } from '../domain/tipos'
 
 /** Lê do Firestore tudo o que o plano precisa comparar (só os noivos têm permissão). */
-export async function carregarEstado(): Promise<EstadoAtual> {
+export async function carregarEstado(opcoes: { completo?: boolean } = {}): Promise<EstadoAtual> {
+  // "completo": também as reservas e vagas ocupadas (necessário para "Substituir tudo").
+  const extras = opcoes.completo
+    ? await Promise.all([getDocs(collectionGroup(db, 'reservas')), getDocs(collectionGroup(db, 'vagas'))])
+    : null
   const [fams, pessoas, priv, ings, cfg] = await Promise.all([
     getDocs(collection(db, 'familias')),
     getDocs(collectionGroup(db, 'pessoas')),
@@ -21,7 +25,12 @@ export async function carregarEstado(): Promise<EstadoAtual> {
   priv.forEach((d) => (privado[d.id] = d.data() as EstadoAtual['privado'][string]))
   const ingressos: EstadoAtual['ingressos'] = {}
   ings.forEach((d) => (ingressos[d.id] = d.data() as EstadoAtual['ingressos'][string]))
-  return { familias, privado, ingressos, config: cfg.exists() ? (cfg.data() as EstadoAtual['config']) : null }
+  return {
+    familias, privado, ingressos, config: cfg.exists() ? (cfg.data() as EstadoAtual['config']) : null,
+    ...(extras
+      ? { reservas: extras[0].docs.map((d) => d.ref.path), vagas: extras[1].docs.map((d) => d.ref.path), reservasPagas: extras[0].docs.filter((d) => d.data().pago === true).length }
+      : {}),
+  }
 }
 
 /**
@@ -33,6 +42,10 @@ export async function aplicarImportacao(plano: PlanoImportacao): Promise<void> {
   for (const lote of dividirEmLotes(plano.operacoes, 400)) {
     const batch = writeBatch(db)
     for (const op of lote) {
+      if (op.excluir) {
+        batch.delete(doc(db, op.caminho))
+        continue
+      }
       const apagar = Object.fromEntries((op.apagarCampos ?? []).map((c) => [c, deleteField()]))
       batch.set(doc(db, op.caminho), { ...op.dados, ...apagar }, { merge: true })
     }

@@ -54,6 +54,34 @@ function lote(db: ReturnType<typeof anon>, token: string, codigo: string, presen
   return b.commit()
 }
 
+describe('presentes: imagem e valor', () => {
+  const valido = { titulo: 'Liquidificador', tipo: 'item', quantidade: 1, ativo: true }
+  const IMG = 'https://http2.mlstatic.com/D_NQ_NP_123-F.webp'
+  it('imagem do mlstatic, valor e link são aceitos', async () => {
+    await assertSucceeds(setDoc(doc(noivo(), 'presentes/n1'), { ...valido, imagem: IMG, valor: 199.9, link: 'https://produto.mercadolivre.com.br/MLB-1', valorAtualizadoEm: serverTimestamp() }))
+  })
+  it('imagem http, de outro host, parecida, javascript ou longa é negada', async () => {
+    for (const imagem of ['http://http2.mlstatic.com/a.jpg', 'https://exemplo.com/a.jpg', 'https://mlstatic.com.golpe.com/a.jpg', 'javascript:alert(1)', 'https://http2.mlstatic.com/' + 'a'.repeat(500)]) {
+      await assertFails(setDoc(doc(noivo(), 'presentes/n2'), { ...valido, imagem }))
+    }
+  })
+  it('valor zero, negativo, acima de 1.000.000 ou texto é negado; valor em item é aceito', async () => {
+    for (const valor of [0, -5, 1_000_001, '10']) await assertFails(setDoc(doc(noivo(), 'presentes/n3'), { ...valido, valor }))
+    await assertSucceeds(setDoc(doc(noivo(), 'presentes/n4'), { ...valido, valor: 1_000_000 }))
+  })
+  it('valorCota em item continua negado e campo extra é negado', async () => {
+    await assertFails(setDoc(doc(noivo(), 'presentes/n5'), { ...valido, valorCota: 10 }))
+    await assertFails(setDoc(doc(noivo(), 'presentes/n6'), { ...valido, extra: 1 }))
+  })
+  it('presente antigo, sem os campos novos, ainda pode ser desativado e editado', async () => {
+    await assertSucceeds(updateDoc(doc(noivo(), 'presentes/p1'), { ativo: false }))
+    await assertSucceeds(updateDoc(doc(noivo(), 'presentes/p1'), { imagem: IMG }))
+  })
+  it('convidado não grava presente', async () => {
+    await assertFails(setDoc(doc(anon(), 'presentes/n7'), { ...valido, imagem: IMG }))
+  })
+})
+
 describe('reservar (vaga + reserva no mesmo lote)', () => {
   it('vaga e reserva juntas são aceitas', async () => {
     await assertSucceeds(lote(anon(), T, 'F001', 'p1', '0'))

@@ -1,6 +1,7 @@
 import type { Presente } from './tipos'
 
 export const QUANTIDADE_MAX = 100
+export const VALOR_MAX = 1_000_000
 
 /** Números das vagas livres (0 até quantidade-1). Item sempre tem 1 vaga. */
 export function vagasLivres(presente: Pick<Presente, 'tipo' | 'quantidade'>, ocupadas: number[]): number[] {
@@ -21,20 +22,69 @@ export function linkSeguro(link: string | undefined): string | undefined {
   }
 }
 
+const dominioDe = (host: string, dominio: string) => host === dominio || host.endsWith(`.${dominio}`)
+
+/** Foto do anúncio: https e do Mercado Livre (mlstatic.com), como as regras do banco exigem. */
+export function imagemSegura(imagem: string | undefined): string | undefined {
+  if (!imagem) return undefined
+  const t = imagem.trim()
+  if (t.length > 500 || !/^https:\/\/[^\s"<>]+$/.test(t)) return undefined
+  try {
+    const u = new URL(t)
+    return u.protocol === 'https:' && dominioDe(u.hostname, 'mlstatic.com') ? t : undefined
+  } catch {
+    return undefined
+  }
+}
+
+const LOJAS_MERCADO_LIVRE = ['mercadolivre.com.br', 'mercadolibre.com', 'mercadolibre.com.ar', 'meli.la']
+
+/** Rótulo do botão da loja. Compara o host por igualdade ou sufixo, nunca por "contém". */
+export function rotuloLoja(link: string | undefined): string {
+  try {
+    const host = new URL(link ?? '').hostname.toLowerCase()
+    return LOJAS_MERCADO_LIVRE.some((d) => dominioDe(host, d)) || /(^|\.)mercadolibre\.com(\.[a-z]{2})?$/.test(host)
+      ? 'Ver no Mercado Livre'
+      : 'Ver na loja'
+  } catch {
+    return 'Ver na loja'
+  }
+}
+
+/** Lê um valor digitado em reais: "1.234,56", "R$ 150", "99.90". Vazio dá undefined; inválido dá NaN. */
+export function lerValor(texto: string): number | undefined {
+  const t = texto.replace(/R\$/gi, '').replace(/\s/g, '')
+  if (t === '') return undefined
+  const normal = t.includes(',') ? t.replace(/\./g, '').replace(',', '.') : t
+  return /^\d+(\.\d+)?$/.test(normal) ? Number(normal) : NaN
+}
+
 export interface DadosPresente {
   titulo: string
   tipo: 'item' | 'cota'
   quantidade: number
+  /** Preço de referência do produto inteiro, em reais. */
+  valor?: number
+  /** Preço de uma cota (só para cota). */
   valorCota?: number
   link?: string
+  /** Endereço da foto (https, mlstatic.com). */
+  imagem?: string
 }
 
-export function validarPresente(d: DadosPresente): string[] {
+export function validarPresente(d: DadosPresente, opcoes: { novo?: boolean } = {}): string[] {
   const erros: string[] = []
   if (!d.titulo.trim() || d.titulo.trim().length > 120) erros.push('Informe o nome do presente (até 120 caracteres).')
   if (!Number.isInteger(d.quantidade) || d.quantidade < 1 || d.quantidade > QUANTIDADE_MAX) erros.push(`A quantidade deve ser de 1 a ${QUANTIDADE_MAX}.`)
   if (d.tipo === 'item' && d.quantidade !== 1) erros.push('Um item tem quantidade 1. Para várias unidades, use cotas.')
-  if (d.tipo === 'cota' && d.valorCota !== undefined && !(d.valorCota > 0)) erros.push('O valor da cota deve ser maior que zero.')
+  if (d.valor !== undefined && !(d.valor > 0 && d.valor <= VALOR_MAX)) erros.push(`O valor deve ser maior que zero e até R$ ${VALOR_MAX.toLocaleString('pt-BR')}.`)
+  if (d.tipo === 'cota' && d.valorCota !== undefined && !(d.valorCota > 0 && d.valorCota <= VALOR_MAX)) erros.push('O valor da cota deve ser maior que zero.')
   if (d.link && !linkSeguro(d.link)) erros.push('O link da loja deve começar com https://')
+  if (d.imagem && !imagemSegura(d.imagem)) erros.push('O endereço da imagem deve ser https:// e do Mercado Livre (mlstatic.com).')
+  if (opcoes.novo) {
+    if (!d.imagem) erros.push('Informe o endereço da imagem do anúncio (botão direito na foto > Copiar endereço da imagem).')
+    if (!d.link) erros.push('Informe o link do anúncio para o convidado comprar.')
+    if (d.valor === undefined) erros.push('Informe o valor de referência em reais.')
+  }
   return erros
 }

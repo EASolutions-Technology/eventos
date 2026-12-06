@@ -51,8 +51,11 @@ export interface Presente {
   titulo: string
   tipo: 'item' | 'cota'
   quantidade: number
+  valor?: number // preço de referência do produto inteiro, em reais
   valorCota?: number
+  valorAtualizadoEm?: Date
   link?: string
+  imagem?: string // https, mlstatic.com
   ativo: boolean
 }
 

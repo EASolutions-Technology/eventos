@@ -96,14 +96,18 @@ service cloud.firestore {
     }
     function presenteValido() {
       let d = request.resource.data;
-      return d.keys().hasOnly(['titulo', 'tipo', 'quantidade', 'valorCota', 'link', 'ativo'])
+      return d.keys().hasOnly(['titulo', 'tipo', 'quantidade', 'valor', 'valorCota', 'valorAtualizadoEm', 'link', 'imagem', 'ativo'])
         && d.keys().hasAll(['titulo', 'tipo', 'quantidade', 'ativo'])
         && d.titulo is string && d.titulo.size() > 0 && d.titulo.size() <= 120
         && d.tipo in ['item', 'cota']
         && d.quantidade is int && d.quantidade >= 1 && d.quantidade <= 100
         && (d.tipo == 'cota' || d.quantidade == 1)
-        && (!('valorCota' in d) || (d.tipo == 'cota' && d.valorCota is number && d.valorCota > 0))
+        && (!('valor' in d) || (d.valor is number && d.valor > 0 && d.valor <= 1000000))
+        && (!('valorCota' in d) || (d.tipo == 'cota' && d.valorCota is number && d.valorCota > 0 && d.valorCota <= 1000000))
+        && (!('valorAtualizadoEm' in d) || d.valorAtualizadoEm is timestamp)
         && (!('link' in d) || (d.link is string && d.link.size() <= 500 && d.link.matches('^https://\\S+$')))
+        && (!('imagem' in d) || (d.imagem is string && d.imagem.size() <= 500
+              && d.imagem.matches('^https://([a-z0-9-]+\\.)*mlstatic\\.com/[^\\s"<>]+$')))
         && d.ativo is bool;
     }
 
@@ -131,7 +135,7 @@ service cloud.firestore {
       allow get: if resource.data.ativa == true || equipe();
       allow list: if equipe();
       allow create, update: if ehNoivo() && request.resource.data.ativa is bool;
-      allow delete: if false;
+      allow delete: if ehNoivo(); // só ao substituir a importação (tela Importar)
 
       match /pessoas/{codigo} {
         allow get, list: if familiaAtiva(token) || equipe();
@@ -139,7 +143,7 @@ service cloud.firestore {
           || (familiaAtiva(token) && dentroDoPrazo() && pedidoValido(codigo));
         allow update: if ehNoivo()
           || (familiaAtiva(token) && dentroDoPrazo() && alteracaoValida());
-        allow delete: if false;
+        allow delete: if ehNoivo(); // só ao substituir a importação
       }
 
       // Reserva: nasce junto da vaga (mesmo lote). Só o noivo altera `pago` ou apaga.
@@ -168,7 +172,7 @@ service cloud.firestore {
       allow read: if equipe();
       allow create: if ehNoivo();
       allow update: if ehNoivo() || (ehPortaria() && entradaValida());
-      allow delete: if false;
+      allow delete: if ehNoivo(); // só ao substituir a importação
     }
 
     match /presentes/{id} {
