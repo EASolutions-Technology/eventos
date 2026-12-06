@@ -10,3 +10,4 @@ firestore-debug.log
 *.tsbuildinfo
 *-debug.log
 .firebase/
+dist-teste/

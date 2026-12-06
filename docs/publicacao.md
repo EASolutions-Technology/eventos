@@ -113,6 +113,22 @@ Os links são enviados em **Convidados → Enviar por WhatsApp**, um toque por f
 4. Repita em modo avião: a portaria mostra "Sem internet: use a lista impressa".
 5. No iPhone, abra o app instalado e confira "Abrir meu convite" (o app instalado tem armazenamento separado do Safari).
 
+## Publicar na Vercel (alternativa ao servidor da EASolutions)
+
+O arquivo `vercel.json` já traz os cabeçalhos de segurança e o cache. A CSP está em modo **só relatório**
+(`Content-Security-Policy-Report-Only`): confira no console do navegador se algo seria bloqueado antes de trocar
+para `Content-Security-Policy`.
+
+1. Faça o passo 1 a 5 acima (projeto Firebase, login, `autorizados`, regras).
+2. Na Vercel, em **Settings → Environment Variables**, crie `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`,
+   `VITE_FIREBASE_PROJECT_ID` e `VITE_FIREBASE_APP_ID` (Production e Preview).
+3. No Firebase, em **Authentication → Domínios autorizados**, adicione o domínio `*.vercel.app` do projeto
+   (ou o domínio próprio).
+4. No terminal: `npx vercel login` (abre o navegador; só você consegue), depois `npx vercel` para um teste e
+   `npx vercel --prod` para publicar.
+5. A Vercel já serve em HTTPS, que a câmera e o app instalado exigem.
+
+
 ## Para testar no computador
 
 - Ver o portal sem Firebase, com dados inventados: `npm run dev -- --mode demo` (a tela do convidado fica em

@@ -8,7 +8,8 @@
     "build": "tsc -b && vite build",
     "test": "vitest run tests/domain tests/ui",
     "test:emulador": "firebase emulators:exec --only firestore --project demo-casamento \"vitest run\"",
-    "verificar": "npm run test:emulador && npm run build"
+    "verificar": "npm run test:emulador && npm run build",
+    "teste": "vite build --mode demo --outDir dist-teste && vite preview --mode demo --outDir dist-teste --port 9999 --strictPort"
   },
   "dependencies": {
     "@zxing/browser": "^0.2.1",
