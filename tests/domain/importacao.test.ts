@@ -445,6 +445,32 @@ describe('evento quando a planilha não tem aba Portal', () => {
   })
 })
 
+describe('evento: locais e datas', () => {
+  it('com aba Portal, campos de local vazios NÃO apagam o que foi salvo no painel', () => {
+    const b = new Banco()
+    importar(b, base)
+    b.docs.set('config/publico', { ...b.docs.get('config/publico')!, igrejaNome: 'Igreja Teste', igrejaEndereco: 'Rua A', festaLocal: 'Salão', festaEndereco: 'Rua B', horaCivil: '09:30' })
+    const p = planejarImportacao(base, b.paraEstado(), { ...evento, igrejaData: '2028-10-28T10:00:00-03:00' }, gerar)
+    const op = p.operacoes.find((o) => o.caminho === 'config/publico')!
+    for (const k of ['igrejaNome', 'igrejaEndereco', 'festaLocal', 'festaEndereco', 'horaCivil']) expect(op.apagarCampos ?? []).not.toContain(k)
+    expect(op.dados).toMatchObject({ igrejaData: '2028-10-28T10:00:00-03:00' })
+  })
+  it('com aba Portal, local preenchido na planilha manda', () => {
+    const b = new Banco()
+    importar(b, base)
+    const p = planejarImportacao(base, b.paraEstado(), { ...evento, igrejaNome: 'Igreja da Planilha' }, gerar)
+    expect(p.operacoes.find((o) => o.caminho === 'config/publico')!.dados).toMatchObject({ igrejaNome: 'Igreja da Planilha' })
+  })
+  it('config criada só com mensagem e Pix (antes da primeira importação) ainda recebe as datas padrão', () => {
+    const estado: EstadoAtual = { ...vazio(), config: { mensagem: 'Oi', pixChave: 'k' } as never }
+    const p = planejarImportacao(base, estado, undefined, gerar)
+    const op = p.operacoes.find((o) => o.caminho === 'config/publico')!
+    expect(op.dados).toMatchObject({ dataCivil: '2028-10-21', igrejaData: '2028-10-28T11:00:00-03:00', festaHora: '12:00' })
+    expect(op.dados).not.toHaveProperty('mensagem')
+    expect(op.dados).not.toHaveProperty('pixChave')
+  })
+})
+
 describe('substituir a importação anterior', () => {
   const antigas = [
     linha(5, 'C0001', 'F001', 'Ana Antiga', { familia: 'Grupo Velho', telefone: '11900000001' }),
@@ -565,11 +591,11 @@ describe('evento', () => {
     expect(p.eventoAlterado).toBe(true)
     expect(b.docs.get('config/publico')).toMatchObject({ mensagem: 'Oi', pixChave: 'k', pixNome: 'n', fotoDataUrl: 'f', dataLimite: 'dl', igrejaNome: 'Igreja Teste' })
   })
-  it('campo opcional apagado na planilha é removido do portal', () => {
+  it('campo de local apagado na planilha NÃO é removido do portal (também é editado no painel)', () => {
     const b = new Banco()
     importar(b, base, { ...evento, igrejaNome: 'Igreja Teste' })
     importar(b, base, evento)
-    expect(b.docs.get('config/publico')).not.toHaveProperty('igrejaNome')
+    expect(b.docs.get('config/publico')).toHaveProperty('igrejaNome')
   })
 })
 

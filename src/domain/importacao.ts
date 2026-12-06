@@ -436,8 +436,10 @@ export function planejarImportacao(
 
   // evento: só os campos que a planilha manda. Sem aba Portal: usa as datas padrão só na primeira
   // importação (depois o evento fica como está e é editado no painel).
-  const eventoUsado = evento ?? (atual.config ? undefined : EVENTO_PADRAO)
-  if (!evento && !atual.config) {
+  const cfgAtual = atual.config as Record<string, unknown> | null
+  const faltamDatas = !cfgAtual || !cfgAtual.dataCivil || !cfgAtual.igrejaData || !cfgAtual.festaHora
+  const eventoUsado = evento ?? (faltamDatas ? EVENTO_PADRAO : undefined)
+  if (!evento && faltamDatas) {
     avisos.push('A planilha não tem a aba Portal: usei as datas padrão (civil 21/10/2028, igreja 28/10/2028 às 11:00, festa às 12:00). O nome e o endereço dos locais ficam em Evento, no painel.')
   }
   if (eventoUsado) {
@@ -449,8 +451,15 @@ export function planejarImportacao(
     const cfg = atual.config as Record<string, unknown> | null
     const dados: Record<string, unknown> = {}
     const apagar: string[] = []
+    // locais e horário do civil também são editados no painel (tela Evento): a planilha só grava quando
+    // vêm preenchidos e nunca apaga. Sem datas gravadas, o padrão entra campo a campo.
+    const SO_GRAVA = ['igrejaNome', 'igrejaEndereco', 'festaLocal', 'festaEndereco', 'horaCivil']
+    const soPadrao = !evento
     for (const [k, v] of Object.entries(desejado)) {
       if (k === 'roteiro' && v === undefined) continue // sem a coluna "Mostrar no site": não mexe no roteiro
+      if (soPadrao && cfg?.[k] !== undefined && cfg?.[k] !== null && k !== 'roteiro') continue // não troca datas já gravadas
+      if (soPadrao && k === 'roteiro' && cfg?.roteiro !== undefined) continue
+      if (v === undefined && SO_GRAVA.includes(k)) continue
       if (v !== undefined && !igual(v, cfg?.[k])) dados[k] = v
       if (v === undefined && cfg?.[k] !== undefined) apagar.push(k)
     }
@@ -572,22 +581,23 @@ const numeroDe = (codigo: string, prefixo: string) => {
 
 /**
  * Dá códigos às linhas de uma planilha "crua" (sem colunas de código), sem precisar prepará-la.
- * Quem já existe no portal é reconhecido pelo nome + grupo (ou só pelo nome, se for único) e
- * mantém o código e a resposta; quem é novo recebe o próximo código livre. Linhas que já têm
- * código não são mexidas. Códigos de pessoas removidas nunca são reaproveitados.
+ * Quem já existe no portal é reconhecido pelo nome + grupo (ou só pelo nome, se for único dos dois
+ * lados e não estiver removido) e mantém o código e a resposta; quem é novo recebe o próximo código
+ * livre. Linhas que já têm código não são mexidas. Códigos de pessoas removidas nunca são dados a
+ * outra pessoa. Se um grupo é renomeado, a família (e o link) continua a mesma.
  */
 export function atribuirCodigos(
   linhas: LinhaPlanilha[],
   atual: EstadoAtual,
-): { linhas: LinhaPlanilha[]; novos: number; reaproveitados: number } {
-  // pessoas que vieram da planilha, uma cópia por código (a que não foi movida)
-  const existentes = new Map<string, { codigo: string; nome: string; grupo: string; familia: string }>()
+): { linhas: LinhaPlanilha[]; novos: number; reaproveitados: number; avisos: string[] } {
+  interface Existente { codigo: string; nome: string; grupo: string; familia: string; removida: boolean; sozinha: boolean }
+  const existentes = new Map<string, Existente>()
   for (const f of atual.familias) {
     for (const p of f.pessoas) {
       if (p.origem === 'portal') continue
-      const antiga = existentes.get(p.codigo)
-      if (antiga && p.movidaPara) continue
-      existentes.set(p.codigo, { codigo: p.codigo, nome: norm(p.nomeNaPlanilha ?? p.nome), grupo: norm(f.nome), familia: f.codigo })
+      if (existentes.has(p.codigo) && p.movidaPara) continue // cópia antiga de quem foi movido
+      const nome = norm(p.nomeNaPlanilha ?? p.nome)
+      existentes.set(p.codigo, { codigo: p.codigo, nome, grupo: norm(f.nome), familia: f.codigo, removida: p.removida, sozinha: norm(f.nome) === nome })
     }
   }
   let maxC = 0
@@ -605,22 +615,25 @@ export function atribuirCodigos(
   const grupoDe = (l: LinhaPlanilha) => norm(l.familia ?? l.nome)
   const resultado = linhas.map((l) => ({ ...l }))
   const pendentes = resultado.filter((l) => !l.codigo && l.nome)
+  const livres = () => [...existentes.values()].filter((e) => !usados.has(e.codigo))
   let reaproveitados = 0
 
-  // 1ª passada: nome + grupo
+  // 1ª passada: nome + grupo (prefere quem não está removido; quem volta ao mesmo grupo é reconhecido)
   for (const l of pendentes) {
-    const achado = [...existentes.values()].find((e) => !usados.has(e.codigo) && e.nome === norm(l.nome) && e.grupo === grupoDe(l))
+    const iguais = livres().filter((e) => e.nome === norm(l.nome) && e.grupo === grupoDe(l))
+    const achado = iguais.find((e) => !e.removida) ?? iguais[0]
     if (achado) {
       l.codigo = achado.codigo
       usados.add(achado.codigo)
       reaproveitados++
     }
   }
-  // 2ª passada: só o nome, quando é único dos dois lados (a pessoa mudou de grupo)
+  // 2ª passada: só o nome, quando é único dos dois lados e a pessoa NÃO está removida (mudou de grupo).
+  // Quem foi removido nunca passa a sua resposta para outra pessoa que apenas tem o mesmo nome.
   for (const l of pendentes.filter((x) => !x.codigo)) {
-    const doMesmoNome = [...existentes.values()].filter((e) => !usados.has(e.codigo) && e.nome === norm(l.nome))
+    const doMesmoNome = livres().filter((e) => e.nome === norm(l.nome))
     const linhasDoNome = pendentes.filter((x) => !x.codigo && norm(x.nome) === norm(l.nome))
-    if (doMesmoNome.length === 1 && linhasDoNome.length === 1) {
+    if (doMesmoNome.length === 1 && !doMesmoNome[0].removida && linhasDoNome.length === 1) {
       l.codigo = doMesmoNome[0].codigo
       usados.add(l.codigo)
       reaproveitados++
@@ -632,20 +645,51 @@ export function atribuirCodigos(
     novos++
   }
 
-  // famílias: grupo existente pelo nome; sozinhos pela família onde a pessoa já estava
+  // famílias ---------------------------------------------------------------------------------
+  const avisos: string[] = []
   const porNome = new Map<string, string>()
-  for (const f of atual.familias.filter((x) => x.ativa)) porNome.set(norm(f.nome), f.codigo)
+  const repetidos = new Set<string>()
+  for (const f of atual.familias.filter((x) => x.ativa)) {
+    const chave = norm(f.nome)
+    if (porNome.has(chave) && porNome.get(chave) !== f.codigo) repetidos.add(f.nome)
+    porNome.set(chave, f.codigo)
+  }
+  if (repetidos.size) avisos.push(`Há famílias com o mesmo nome no portal (${[...repetidos].join(', ')}): confira se os grupos não ficaram juntos.`)
+
   const doGrupo = new Map<string, string>()
+  const reservadas = new Set<string>() // famílias já ligadas a algum grupo desta planilha
+  for (const l of resultado) if (l.familia && porNome.has(norm(l.familia))) reservadas.add(porNome.get(norm(l.familia))!)
+  const grupos = new Map<string, LinhaPlanilha[]>()
+  for (const l of resultado) if (!l.codigoFamilia && l.nome && l.familia) grupos.set(norm(l.familia), [...(grupos.get(norm(l.familia)) ?? []), l])
+  // grupo renomeado: herda a família onde estava a maioria dos membros reconhecidos
+  for (const [chave, membros] of grupos) {
+    if (porNome.has(chave)) {
+      doGrupo.set(`g:${chave}`, porNome.get(chave)!)
+      continue
+    }
+    const contagem = new Map<string, number>()
+    for (const m of membros) {
+      const e = existentes.get(m.codigo)
+      if (e && !e.removida && !e.sozinha) contagem.set(e.familia, (contagem.get(e.familia) ?? 0) + 1)
+    }
+    const [melhor, votos] = [...contagem.entries()].sort((a, b) => b[1] - a[1])[0] ?? ['', 0]
+    if (melhor && votos * 2 >= membros.length && !reservadas.has(melhor)) {
+      doGrupo.set(`g:${chave}`, melhor)
+      reservadas.add(melhor)
+    }
+  }
   for (const l of resultado) {
     if (l.codigoFamilia || !l.nome) continue
     const chave = l.familia ? `g:${norm(l.familia)}` : `s:${l.codigo}`
     let codigoF = doGrupo.get(chave)
     if (!codigoF) {
-      codigoF = l.familia ? porNome.get(norm(l.familia)) : existentes.get(l.codigo)?.familia
+      // sozinho: só reaproveita a família se ela já era dele (e não de um grupo de que ele saiu)
+      const e = l.familia ? undefined : existentes.get(l.codigo)
+      codigoF = e && e.sozinha && !e.removida ? e.familia : undefined
       if (!codigoF) codigoF = `F${String(++maxF).padStart(3, '0')}`
       doGrupo.set(chave, codigoF)
     }
     l.codigoFamilia = codigoF
   }
-  return { linhas: resultado, novos, reaproveitados }
+  return { linhas: resultado, novos, reaproveitados, avisos }
 }

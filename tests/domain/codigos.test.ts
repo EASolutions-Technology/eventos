@@ -85,7 +85,7 @@ describe('atribuirCodigos', () => {
     // Davi muda de grupo: o nome é único, então continua sendo o mesmo Davi (mesmo código)
     const r = atribuirCodigos([crua(5, 'Davi Lima', 'Família Outra')], b.paraEstado())
     expect(r.linhas[0].codigo).toBe('C0004')
-    expect(r.linhas[0].codigoFamilia).toBe('F004') // grupo novo => família nova
+    expect(r.linhas[0].codigoFamilia).toBe('F003') // grupo renomeado: a família (e o link) continua a mesma
   })
   it('códigos nunca são reaproveitados de pessoas removidas', () => {
     const b = new Banco()
@@ -97,5 +97,68 @@ describe('atribuirCodigos', () => {
   it('modo substituir: ignora o que existe e numera do zero', () => {
     const r = atribuirCodigos(planilha, vazio())
     expect(r.linhas[0].codigo).toBe('C0001')
+  })
+})
+
+describe('atribuirCodigos: casos de risco (revisão)', () => {
+  const importarCom = (linhas: LinhaPlanilha[]) => {
+    const b = new Banco()
+    b.aplicar(planejarImportacao(atribuirCodigos(linhas, vazio()).linhas, vazio(), evento, gerar).operacoes)
+    return b
+  }
+  const aplicarERecarregar = (b: Banco, linhas: LinhaPlanilha[]) => {
+    const estado = b.paraEstado()
+    b.aplicar(planejarImportacao(atribuirCodigos(linhas, estado).linhas, estado, evento, gerar).operacoes)
+    return b
+  }
+
+  it('a resposta de quem foi removido NUNCA vai para outra pessoa nova com o mesmo nome', () => {
+    const b = importarCom([crua(5, 'Pedro', 'Grupo A'), crua(6, 'Ana', 'Grupo A')])
+    const tokA = b.paraEstado().familias.find((f) => f.nome === 'Grupo A')!.token
+    b.docs.set(`familias/${tokA}/pessoas/C0001`, { ...b.docs.get(`familias/${tokA}/pessoas/C0001`)!, presenca: 'nao' })
+    aplicarERecarregar(b, [crua(5, 'Ana', 'Grupo A')]) // Pedro sai: vira removido
+    expect(b.docs.get(`familias/${tokA}/pessoas/C0001`)).toMatchObject({ removida: true, presenca: 'nao' })
+    // outro Pedro entra, em outro grupo
+    const estado = b.paraEstado()
+    const r = atribuirCodigos([crua(5, 'Ana', 'Grupo A'), crua(6, 'Pedro', 'Grupo B')], estado)
+    expect(r.linhas[1].codigo).not.toBe('C0001')
+    b.aplicar(planejarImportacao(r.linhas, estado, evento, gerar).operacoes)
+    const pedroNovo = b.paraEstado().familias.flatMap((f) => f.pessoas).find((p) => p.nome === 'Pedro' && !p.removida)!
+    expect(pedroNovo.presenca).toBe('aguardando')
+  })
+  it('quem volta para o MESMO grupo depois de removido é reconhecido (a resposta volta)', () => {
+    const b = importarCom([crua(5, 'Pedro', 'Grupo A'), crua(6, 'Ana', 'Grupo A')])
+    aplicarERecarregar(b, [crua(6, 'Ana', 'Grupo A')])
+    const r = atribuirCodigos([crua(5, 'Pedro', 'Grupo A'), crua(6, 'Ana', 'Grupo A')], b.paraEstado())
+    expect(r.linhas[0].codigo).toBe('C0001')
+  })
+  it('renomear o grupo mantém a família (e o link) quando os membros são reconhecidos', () => {
+    const b = importarCom([crua(5, 'Ana', 'Família Silva'), crua(6, 'Bruno', 'Família Silva'), crua(7, 'Carla', 'Família Lima')])
+    const r = atribuirCodigos([crua(5, 'Ana', 'Silva'), crua(6, 'Bruno', 'Silva'), crua(7, 'Carla', 'Família Lima')], b.paraEstado())
+    expect(r.linhas[0].codigoFamilia).toBe('F001')
+    expect(r.linhas[1].codigoFamilia).toBe('F001')
+    expect(r.linhas[2].codigoFamilia).toBe('F002')
+  })
+  it('grupo novo não rouba a família de outro grupo que continua na planilha', () => {
+    const b = importarCom([crua(5, 'Ana', 'Grupo A'), crua(6, 'Bruno', 'Grupo A')])
+    const r = atribuirCodigos([crua(5, 'Ana', 'Grupo A'), crua(6, 'Bruno', 'Grupo Novo')], b.paraEstado())
+    expect(r.linhas[0].codigoFamilia).toBe('F001')
+    expect(r.linhas[1].codigoFamilia).not.toBe('F001')
+  })
+  it('quem saiu do grupo e ficou sozinho ganha família própria', () => {
+    const b = importarCom([crua(5, 'Ana', 'Grupo A'), crua(6, 'Bruno', 'Grupo A')])
+    const r = atribuirCodigos([crua(5, 'Ana', 'Grupo A'), crua(6, 'Bruno')], b.paraEstado())
+    expect(r.linhas[1].codigoFamilia).not.toBe('F001')
+  })
+  it('duas famílias ativas com o mesmo nome (ignorando acento e maiúscula) geram aviso', () => {
+    const estado: EstadoAtual = {
+      familias: [
+        { token: 't1', codigo: 'F001', nome: 'Família Silva', ingressoId: 'i1', ativa: true, pessoas: [] },
+        { token: 't2', codigo: 'F002', nome: 'familia silva', ingressoId: 'i2', ativa: true, pessoas: [] },
+      ],
+      privado: {}, ingressos: {}, config: null,
+    }
+    const r = atribuirCodigos([crua(5, 'Ana', 'Família Silva')], estado)
+    expect(r.avisos.join(' ')).toMatch(/mesmo nome/i)
   })
 })

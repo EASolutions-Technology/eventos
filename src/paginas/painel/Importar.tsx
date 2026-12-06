@@ -39,11 +39,12 @@ export default function Importar() {
   // é reconhecido por nome e grupo e mantém o código). Em "substituir" a numeração recomeça do zero.
   const montarPlano = (l: NonNullable<typeof lido.current>, estado: EstadoAtual, m: Modo) => {
     const referencia: EstadoAtual = m === 'substituir' ? { familias: [], privado: {}, ingressos: {}, config: estado.config } : estado
-    const { linhas, novos, reaproveitados } = atribuirCodigos(l.linhas, referencia)
+    const { linhas, novos, reaproveitados, avisos: avisosCodigos } = atribuirCodigos(l.linhas, referencia)
     const plano = m === 'substituir' ? planejarSubstituicao(linhas, estado, l.evento, gerarLinks()) : planejarImportacao(linhas, estado, l.evento)
     if (novos + reaproveitados > 0) {
       plano.avisos.unshift(`Códigos atribuídos automaticamente: ${reaproveitados} reconhecidas, ${novos} novas.`)
     }
+    plano.avisos.push(...avisosCodigos)
     return plano
   }
 
