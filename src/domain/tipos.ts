@@ -1,0 +1,69 @@
+export type Tipo = 'adulto' | 'crianca'
+export type Presenca = 'aguardando' | 'confirmado' | 'nao'
+export type Situacao = 'aprovada' | 'pendente' | 'recusada'
+
+export interface ItemRoteiro {
+  hora: string
+  texto: string
+}
+
+export interface ConfigPublica {
+  dataCivil: string // AAAA-MM-DD
+  horaCivil?: string // HH:MM
+  igrejaData: string // AAAA-MM-DDTHH:MM:SS-03:00
+  igrejaNome?: string
+  igrejaEndereco?: string
+  festaHora: string
+  festaLocal?: string
+  festaEndereco?: string
+  roteiro: ItemRoteiro[]
+  mensagem: string
+  fotoDataUrl?: string
+  pixChave?: string
+  pixNome?: string
+  dataLimite?: Date | null
+}
+
+export interface Familia {
+  codigo: string
+  nome: string
+  ingressoId: string
+  ativa: boolean
+}
+
+export interface Pessoa {
+  codigo: string
+  nome: string
+  nomeNaPlanilha: string
+  nomeAnterior?: string
+  tipo: Tipo
+  presenca: Presenca
+  situacao: Situacao
+  removida: boolean
+}
+
+export interface Presente {
+  id: string
+  titulo: string
+  tipo: 'item' | 'cota'
+  quantidade: number
+  valorCota?: number
+  link?: string
+  ativo: boolean
+}
+
+export interface Reserva {
+  presenteId: string
+  vaga: number
+  nomeConvidado: string
+  pago: boolean
+  criadoEm: Date
+}
+
+export interface Ingresso {
+  token: string
+  nomeFamilia: string
+  mesa?: string
+  entraram: number
+  primeiraEntrada?: Date
+}

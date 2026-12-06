@@ -1,0 +1,86 @@
+/* Cores ainda não aprovadas pela noiva: trocar só aqui. */
+:root {
+  --fundo: #f3f4ef;
+  --papel: #fbfbf8;
+  --tinta: #1d2a3a;
+  --tinta-suave: #5a6675;
+  --destaque: #34594b;
+  --destaque-texto: #ffffff;
+  --linha: #d6d9cf;
+
+  --fonte-titulo: 'Cormorant Garamond', 'Iowan Old Style', Georgia, serif;
+  --fonte-texto: 'Figtree', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --fundo: #121a22;
+    --papel: #19232d;
+    --tinta: #e8ece6;
+    --tinta-suave: #a2adb8;
+    --destaque: #8fc1ac;
+    --destaque-texto: #10201a;
+    --linha: #2c3945;
+    color-scheme: dark;
+  }
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html, body { height: 100%; }
+
+body {
+  margin: 0;
+  background: var(--fundo);
+  color: var(--tinta);
+  font-family: var(--fonte-texto);
+  font-size: 1.0625rem;
+  line-height: 1.55;
+}
+
+h1, h2 { font-family: var(--fonte-titulo); font-weight: 600; text-wrap: balance; margin: 0; }
+
+:focus-visible { outline: 3px solid var(--destaque); outline-offset: 2px; }
+
+button, a.botao {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0.6rem 1.1rem;
+  border-radius: 6px;
+  border: 1px solid var(--destaque);
+  background: var(--destaque);
+  color: var(--destaque-texto);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* ---------- Início ---------- */
+.inicio { max-width: 40rem; margin: 0 auto; padding: 2.5rem 1.25rem 4rem; }
+
+.inicio__abertura { padding-bottom: 2rem; border-bottom: 1px solid var(--linha); }
+.inicio__nome { font-size: clamp(2.6rem, 11vw, 4.5rem); line-height: 1; letter-spacing: -0.01em; }
+.inicio__mensagem { margin: 1rem 0 0; max-width: 34rem; color: var(--tinta-suave); }
+
+.inicio__contagem { display: flex; align-items: baseline; gap: 0.75rem; margin-top: 2rem; }
+.inicio__dias {
+  font-family: var(--fonte-titulo);
+  font-size: clamp(4rem, 20vw, 7rem);
+  line-height: 0.9;
+  font-variant-numeric: tabular-nums;
+  color: var(--destaque);
+}
+.inicio__legenda { color: var(--tinta-suave); }
+
+.inicio__datas { display: grid; gap: 1.5rem; padding: 2rem 0; border-bottom: 1px solid var(--linha); }
+@media (min-width: 34rem) { .inicio__datas { grid-template-columns: 1fr 1fr; } }
+.inicio__datas h2 { font-size: 1.5rem; }
+.inicio__datas p { margin: 0.25rem 0 0; }
+.inicio__quando { font-variant-numeric: tabular-nums; color: var(--tinta-suave); }
+
+.inicio__roteiro { padding-top: 2rem; }
+.inicio__roteiro h2 { font-size: 1.5rem; margin-bottom: 0.75rem; }
+.inicio__roteiro ol { list-style: none; margin: 0; padding: 0; }
+.inicio__roteiro li { display: grid; grid-template-columns: 4.5rem 1fr; gap: 1rem; padding: 0.6rem 0; border-top: 1px solid var(--linha); }
+.inicio__roteiro time { font-variant-numeric: tabular-nums; color: var(--destaque); font-weight: 600; }
