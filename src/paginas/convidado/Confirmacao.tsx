@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { useParams } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
 import { corrigirIdade, corrigirNome, ouvirConfigPublica, ouvirConvidado, pedirPessoa, responder, type EstadoFamilia } from '../../data/convidado'
 import { FalhaSalvar } from '../../domain/erros'
 import { formatarIdade, idadeValida } from '../../domain/idade'
@@ -7,6 +7,7 @@ import { normalizarNome } from '../../domain/nome'
 import { novoCodigoPessoa, tokenValido } from '../../domain/token'
 import type { ConfigPublica, Pessoa, Tipo } from '../../domain/tipos'
 import Inicio from './Inicio'
+import { CHAVE_ULTIMO_CONVITE } from './InicioPublico'
 
 const MSG_INVALIDO = 'Este link não é válido. Peça um novo aos noivos.'
 const MSG_ENCERRADO = 'Confirmações encerradas. Fale com os noivos.'
@@ -201,6 +202,12 @@ export default function Confirmacao() {
   const agora = useAgora()
 
   useEffect(() => (valido ? ouvirConvidado(token, setFamilia) : undefined), [token, valido])
+  useEffect(() => {
+    // Guarda só neste aparelho, para o app instalado reabrir o convite (o token fica no hash e não vai ao servidor).
+    if (valido && familia.estado === 'ok') {
+      try { localStorage.setItem(CHAVE_ULTIMO_CONVITE, token) } catch { /* modo privado: tudo bem */ }
+    }
+  }, [valido, token, familia.estado])
   useEffect(() => (valido ? ouvirConfigPublica(setConfig, () => setConfig(null)) : undefined), [valido])
 
   const executar: Executar = async (fn) => {
@@ -244,6 +251,12 @@ export default function Confirmacao() {
           </>
         )}
         {erro && <p role="alert">{erro}</p>}
+        {familia.estado === 'ok' && (
+          <nav className="confirmacao__atalhos" aria-label="Mais opções">
+            <Link className="botao" to={`/c/${token}/presentes`}>Lista de presentes</Link>
+            <Link className="botao" to={`/c/${token}/ingresso`}>Ingresso da festa</Link>
+          </nav>
+        )}
       </section>
     </Envoltorio>
   )

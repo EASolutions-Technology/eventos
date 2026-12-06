@@ -166,3 +166,5 @@ select { font: inherit; min-height: 44px; padding: 0.5rem; border: 1px solid var
   .portaria__impressao th, .portaria__impressao td { border: 1px solid #000; padding: 6px; text-align: left; }
   .portaria__marcar { width: 4rem; }
 }
+.confirmacao__atalhos { display: flex; flex-wrap: wrap; gap: 0.5rem; padding-top: 1rem; border-top: 1px solid var(--linha); }
+.confirmacao__atalhos a.botao { display: inline-flex; align-items: center; text-decoration: none; }

@@ -7,7 +7,7 @@ const m = vi.hoisted(() => ({
   registrarEntrada: vi.fn(),
   corrigirEntrada: vi.fn(),
   emitir: (_: unknown, __?: boolean) => {},
-  camera: { decodificar: (_: string) => {}, erro: null as null | Error, parar: vi.fn() },
+  camera: { decodificar: (_: string) => {}, erro: null as null | Error, parar: vi.fn(), atraso: null as null | Promise<void>, aberturas: 0 },
 }))
 const sessao = vi.hoisted(() => ({ atual: { estado: 'logado', email: 'p@t.com', papel: 'portaria' } as any }))
 
@@ -18,6 +18,8 @@ vi.mock('../../src/data/ingressos', () => ({
 vi.mock('@zxing/browser', () => ({
   BrowserQRCodeReader: class {
     async decodeFromConstraints(_c: unknown, _v: unknown, cb: (r: { getText: () => string } | undefined) => void) {
+      m.camera.aberturas++
+      if (m.camera.atraso) await m.camera.atraso
       if (m.camera.erro) throw m.camera.erro
       m.camera.decodificar = (t) => cb({ getText: () => t })
       return { stop: m.camera.parar }
@@ -44,6 +46,8 @@ beforeEach(() => {
   m.registrarEntrada.mockReset().mockResolvedValue({ ok: true, restam: 0 })
   m.corrigirEntrada.mockReset().mockResolvedValue(undefined)
   m.camera.erro = null
+  m.camera.atraso = null
+  m.camera.aberturas = 0
   m.camera.parar.mockReset()
   sessao.atual = { estado: 'logado', email: 'p@t.com', papel: 'portaria' }
   Object.defineProperty(navigator, 'onLine', { value: true, configurable: true })
@@ -154,10 +158,41 @@ describe('Portaria', () => {
     render(<Portaria />)
     expect(screen.getByText('Acesso não autorizado')).toBeInTheDocument()
   })
+  it('sair da tela enquanto a câmera abre não deixa a câmera ligada', async () => {
+    let liberar!: () => void
+    m.camera.atraso = new Promise<void>((r) => (liberar = r))
+    const { unmount } = render(<Portaria />)
+    fireEvent.click(screen.getByRole('button', { name: 'Abrir câmera' }))
+    unmount()
+    await act(async () => { liberar() })
+    await waitFor(() => expect(m.camera.parar).toHaveBeenCalled())
+  })
+  it('clique duplo em "Abrir câmera" abre uma câmera só', async () => {
+    m.camera.atraso = new Promise<void>((r) => setTimeout(r, 30))
+    render(<Portaria />)
+    const b = screen.getByRole('button', { name: 'Abrir câmera' })
+    fireEvent.click(b)
+    fireEvent.click(b)
+    await screen.findByRole('button', { name: 'Fechar câmera' })
+    expect(m.camera.aberturas).toBe(1)
+  })
+  it('quantidade vazia pede para informar, sem chamar o banco', async () => {
+    await lerQR(`AT1:${ID1}`)
+    const cartao = await screen.findByRole('region', { name: 'Ingresso' })
+    fireEvent.change(within(cartao).getByLabelText('Quantas pessoas entram agora'), { target: { value: '' } })
+    fireEvent.click(within(cartao).getByRole('button', { name: 'Registrar entrada' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(/Informe quantas pessoas/)
+    expect(m.registrarEntrada).not.toHaveBeenCalled()
+  })
+  it('QR lido antes da lista carregar pede para ler de novo, não "não reconhecido"', async () => {
+    m.ouvirPortaria.mockImplementation(() => () => {}) // lista nunca chega
+    await lerQR(`AT1:${ID1}`)
+    expect(await screen.findByText(/Carregando a lista/)).toBeInTheDocument()
+    expect(screen.queryByText('Código não reconhecido')).toBeNull()
+  })
   it('a câmera é desligada ao sair da tela', async () => {
     const { unmount } = render(<Portaria />)
     fireEvent.click(screen.getByRole('button', { name: 'Abrir câmera' }))
-    await waitFor(() => expect(m.camera.decodificar).not.toBe(undefined))
     await screen.findByRole('button', { name: 'Fechar câmera' })
     unmount()
     expect(m.camera.parar).toHaveBeenCalled()

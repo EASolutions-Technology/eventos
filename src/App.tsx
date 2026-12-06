@@ -1,26 +1,27 @@
+import { lazy, Suspense } from 'react'
 import { HashRouter, Route, Routes } from 'react-router-dom'
 import Confirmacao from './paginas/convidado/Confirmacao'
-import Inicio from './paginas/convidado/Inicio'
-import Painel from './paginas/painel/Painel'
-import type { ConfigPublica } from './domain/tipos'
+import Ingresso from './paginas/convidado/Ingresso'
+import InicioPublico from './paginas/convidado/InicioPublico'
+import Presentes from './paginas/convidado/Presentes'
 
-// Dados de exemplo até a Tarefa 5 ligar o Firestore. Nada real aqui.
-const configExemplo: ConfigPublica = {
-  dataCivil: '2028-10-21',
-  igrejaData: '2028-10-28T11:00:00-03:00',
-  festaHora: '12:00',
-  roteiro: [],
-  mensagem: 'Vai ser um dia para estar junto de quem a gente gosta.',
-}
+// Painel e portaria são carregados só quando abertos (exceljs e leitor de QR não entram no pacote do convidado).
+const Painel = lazy(() => import('./paginas/painel/Painel'))
+const Portaria = lazy(() => import('./paginas/portaria/Portaria'))
 
 export default function App() {
   return (
     <HashRouter>
-      <Routes>
-        <Route path="/c/:token" element={<Confirmacao />} />
-        <Route path="/painel/*" element={<Painel />} />
-        <Route path="*" element={<Inicio config={configExemplo} />} />
-      </Routes>
+      <Suspense fallback={<p role="status">Carregando…</p>}>
+        <Routes>
+          <Route path="/c/:token" element={<Confirmacao />} />
+          <Route path="/c/:token/presentes" element={<Presentes />} />
+          <Route path="/c/:token/ingresso" element={<Ingresso />} />
+          <Route path="/painel/*" element={<Painel />} />
+          <Route path="/portaria" element={<Portaria />} />
+          <Route path="*" element={<InicioPublico />} />
+        </Routes>
+      </Suspense>
     </HashRouter>
   )
 }

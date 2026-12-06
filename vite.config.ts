@@ -1,6 +1,7 @@
 /// <reference types="vitest/config" />
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
+import { VitePWA } from 'vite-plugin-pwa'
 
 // No modo demonstração (`vite --mode demo`), os módulos de dados trocam por versões em memória.
 const demo = ['auth', 'familias', 'config', 'importar', 'presentes'].map((m) => ({
@@ -9,7 +10,66 @@ const demo = ['auth', 'familias', 'config', 'importar', 'presentes'].map((m) => 
 }))
 
 export default defineConfig(({ mode }) => ({
-  plugins: [react()],
+  plugins: [
+    react(),
+    // O service worker só guarda o "casco" do app. Firestore e login sempre vão à rede.
+    ...(process.env.VITEST
+      ? []
+      : [
+          VitePWA({
+            registerType: 'autoUpdate',
+            injectRegister: 'script-defer',
+            includeAssets: ['favicon.ico', 'apple-touch-icon-180x180.png', 'icone.svg'],
+            manifest: {
+              name: 'Alisson e Thais',
+              short_name: 'Alisson & Thais',
+              description: 'Confirmação de presença, presentes e ingresso do casamento.',
+              lang: 'pt-BR',
+              id: './',
+              scope: './',
+              start_url: './',
+              display: 'standalone',
+              theme_color: '#34594b',
+              background_color: '#f3f4ef',
+              icons: [
+                { src: 'pwa-64x64.png', sizes: '64x64', type: 'image/png' },
+                { src: 'pwa-192x192.png', sizes: '192x192', type: 'image/png' },
+                { src: 'pwa-512x512.png', sizes: '512x512', type: 'image/png' },
+                { src: 'maskable-icon-512x512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+              ],
+            },
+            workbox: {
+              globPatterns: ['**/*.{html,css,js,svg,png,ico,woff2}'],
+              // painel e portaria (exceljs, leitor de QR) não precisam ser baixados na instalação do convidado
+              globIgnores: ['**/Painel-*.js', '**/Portaria-*.js', '**/exceljs-*.js', '**/zxing-*.js'],
+              navigateFallback: 'index.html',
+              runtimeCaching: [
+                {
+                  urlPattern: ({ url, sameOrigin }) => sameOrigin && /\/assets\/(Painel|Portaria|exceljs|zxing)-.*\.js$/.test(url.pathname),
+                  handler: 'StaleWhileRevalidate',
+                  options: { cacheName: 'painel-portaria' },
+                },
+                {
+                  urlPattern: /^https:\/\/fonts\.(googleapis|gstatic)\.com\//,
+                  handler: 'StaleWhileRevalidate',
+                  options: { cacheName: 'fontes' },
+                },
+              ],
+            },
+            devOptions: { enabled: false },
+          }),
+        ]),
+  ],
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks(id: string) {
+          if (id.includes('node_modules/exceljs')) return 'exceljs'
+          if (id.includes('node_modules/@zxing')) return 'zxing'
+        },
+      },
+    },
+  },
   resolve: { alias: mode === 'demo' ? demo : [] },
   base: './',
   test: {

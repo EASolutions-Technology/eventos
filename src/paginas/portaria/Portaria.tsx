@@ -30,6 +30,8 @@ function Tela({ noivo }: { noivo: boolean }) {
   const controles = useRef<{ stop: () => void } | null>(null)
   const ultimo = useRef<{ texto: string; quando: number }>({ texto: '', quando: 0 })
   const itensRef = useRef<ItemPortaria[] | null>(null)
+  const montado = useRef(true)
+  const abrindo = useRef(false)
   itensRef.current = itens
 
   useEffect(() => ouvirPortaria((l, vivo) => { setItens(l); setAoVivo(vivo) }, () => setErro('Não foi possível carregar a lista.')), [])
@@ -40,7 +42,10 @@ function Tela({ noivo }: { noivo: boolean }) {
     window.addEventListener('offline', desligar)
     return () => { window.removeEventListener('online', ligar); window.removeEventListener('offline', desligar) }
   }, [])
-  useEffect(() => () => { controles.current?.stop(); controles.current = null }, [])
+  useEffect(() => {
+    montado.current = true
+    return () => { montado.current = false; controles.current?.stop(); controles.current = null }
+  }, [])
 
   const atual = useMemo(() => itens?.find((i) => i.ingressoId === escolhido) ?? null, [itens, escolhido])
   const restam = atual?.avaliacao.restam ?? 0
@@ -56,6 +61,10 @@ function Tela({ noivo }: { noivo: boolean }) {
   }
 
   function aoLer(texto: string) {
+    if (itensRef.current === null) {
+      setAviso('Carregando a lista… leia de novo em instantes.')
+      return
+    }
     const agora = Date.now()
     if (ultimo.current.texto === texto && agora - ultimo.current.quando < 3000) return // mesma leitura seguida
     ultimo.current = { texto, quando: agora }
@@ -70,6 +79,8 @@ function Tela({ noivo }: { noivo: boolean }) {
   }
 
   async function abrirCamera() {
+    if (abrindo.current || controles.current) return
+    abrindo.current = true
     setErro('')
     try {
       const { BrowserQRCodeReader } = await import('@zxing/browser')
@@ -79,6 +90,12 @@ function Tela({ noivo }: { noivo: boolean }) {
         video.current ?? undefined,
         (r) => { if (r) aoLer(r.getText()) },
       )
+      if (!montado.current) {
+        // a tela foi fechada enquanto a câmera abria: desliga em vez de deixar o stream ligado
+        controles.current.stop()
+        controles.current = null
+        return
+      }
       setCameraAberta(true)
     } catch (e) {
       const nome = (e as Error).name
@@ -89,6 +106,8 @@ function Tela({ noivo }: { noivo: boolean }) {
             ? 'Sem câmera neste aparelho. Use a busca por nome.'
             : 'Não foi possível abrir a câmera. Use a busca por nome.',
       )
+    } finally {
+      abrindo.current = false
     }
   }
 
@@ -100,11 +119,16 @@ function Tela({ noivo }: { noivo: boolean }) {
 
   async function registrar() {
     if (!atual) return
+    const n = Number(quantos)
+    if (quantos.trim() === '' || !Number.isInteger(n) || n < 1) {
+      setAviso('')
+      return setErro('Informe quantas pessoas entram agora (1 ou mais).')
+    }
     setOcupado(true)
     setErro('')
     setAviso('')
     try {
-      const r = await registrarEntrada(atual.ingressoId, Number(quantos))
+      const r = await registrarEntrada(atual.ingressoId, n)
       if (r.ok) setAviso(`Entrada registrada. Ainda podem entrar: ${r.restam}.`)
       else setErro(`Não registrei: restam ${r.restam}. Outra portaria pode ter registrado antes.`)
     } catch {

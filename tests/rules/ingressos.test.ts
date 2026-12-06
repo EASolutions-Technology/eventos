@@ -120,7 +120,7 @@ describe('registrarEntradaEm', () => {
   })
   it('várias portarias com quantidades parciais nunca passam do total', async () => {
     await semear(4)
-    await Promise.all([1, 2, 1, 2].map((n, i) => registrarEntradaEm(portaria((i % 2) + 1) as never, ING, n)))
+    await Promise.allSettled([1, 2, 1, 2].map((n, i) => registrarEntradaEm(portaria((i % 2) + 1) as never, ING, n)))
     expect(await lerEntraram()).toBeLessThanOrEqual(4)
   })
   it('se a pessoa passa a "não vai", restam diminui', async () => {
