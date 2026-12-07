@@ -64,6 +64,36 @@ export async function salvarEdicaoFamilia(atual: FamiliaParaEditar, f: FamiliaEd
   await gravarOperacoes(planejarEdicaoFamilia(atual, f, usados))
 }
 
+/** Quem já entrou na festa com o ingresso da família não pode ser apagada por aqui. */
+export class FamiliaJaEntrou extends Error {}
+
+/**
+ * Apaga a família inteira do evento atual: link, pessoas, respostas, telefone, ingresso e reservas de presente
+ * (as vagas voltam a ficar livres). O link é apagado por último: se a conexão cair no meio, basta tentar de novo.
+ */
+export async function apagarFamilia(atual: FamiliaParaEditar): Promise<void> {
+  const ingresso = await getDoc(doc(db, caminhoAtual(`ingressos/${atual.ingressoId}`)))
+  if (ingresso.exists() && Number(ingresso.data().entraram ?? 0) > 0) {
+    throw new FamiliaJaEntrou('Esta família já entrou na festa. Não dá para apagá-la por aqui.')
+  }
+  const [pessoas, reservas] = await Promise.all([
+    getDocs(collection(db, caminhoAtual(`familias/${atual.token}/pessoas`))),
+    getDocs(collection(db, caminhoAtual(`familias/${atual.token}/reservas`))),
+  ])
+  const excluir = (caminho: string): Operacao => ({ caminho, dados: {}, excluir: true })
+  const ops: Operacao[] = []
+  for (const r of reservas.docs) {
+    const d = r.data() as { presenteId: string; vaga: number }
+    ops.push(excluir(`presentes/${d.presenteId}/vagas/${d.vaga}`))
+    ops.push(excluir(`familias/${atual.token}/reservas/${r.id}`))
+  }
+  for (const p of pessoas.docs) ops.push(excluir(`familias/${atual.token}/pessoas/${p.id}`))
+  ops.push(excluir(`privado/${atual.codigo}`))
+  ops.push(excluir(`ingressos/${atual.ingressoId}`))
+  ops.push(excluir(`familias/${atual.token}`))
+  await gravarOperacoes(ops)
+}
+
 /** Grava operações (caminhos relativos ao evento) em lotes de até 400. Repetir depois de uma falha é seguro. */
 async function gravarOperacoes(ops: Operacao[]): Promise<void> {
   const evento = eventoAtual()

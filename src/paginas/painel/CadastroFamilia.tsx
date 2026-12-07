@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { usarConfirmacao } from '../../componentes/ConfirmarAcao'
-import { carregarFamilia, salvarEdicaoFamilia, salvarNovaFamilia, type FamiliaParaEditar } from '../../data/cadastro'
+import { apagarFamilia, carregarFamilia, FamiliaJaEntrou, salvarEdicaoFamilia, salvarNovaFamilia, type FamiliaParaEditar } from '../../data/cadastro'
 import { validarFamilia, type FamiliaEditavel } from '../../domain/cadastro'
 import { formatarIdade, IDADE_MAX } from '../../domain/idade'
 import type { Tipo } from '../../domain/tipos'
@@ -59,6 +59,27 @@ function Formulario({ atual }: { atual: FamiliaParaEditar | null }) {
       if (!ok) return
     }
     setLinhas((ls) => ls.filter((x) => x.chave !== l.chave))
+  }
+
+  async function apagar() {
+    if (!atual) return
+    const ok = await pedir({
+      titulo: `Apagar a família ${atual.nome}?`,
+      mensagem: 'Somem o link, as pessoas, as respostas, o telefone e o ingresso desta família. Os presentes que ela reservou voltam a ficar livres. Não tem como desfazer.',
+      confirmar: 'Apagar família',
+      perigo: true,
+    })
+    if (!ok) return
+    setGravando(true)
+    setErros([])
+    try {
+      await apagarFamilia(atual)
+      navigate('/painel/convidados')
+    } catch (e) {
+      setErros([e instanceof FamiliaJaEntrou ? e.message : 'Não foi possível apagar. Confira a conexão e tente de novo.'])
+    } finally {
+      setGravando(false)
+    }
   }
 
   async function escolherFoto(l: Linha, arquivo: File | undefined) {
@@ -214,6 +235,11 @@ function Formulario({ atual }: { atual: FamiliaParaEditar | null }) {
           <button type="submit" className="botao" disabled={gravando}>
             {gravando ? 'Gravando…' : atual ? 'Salvar alterações' : 'Cadastrar família'}
           </button>
+          {atual && (
+            <button type="button" className="botao--perigo" onClick={apagar} disabled={gravando}>
+              Apagar família
+            </button>
+          )}
         </div>
       </form>
       {dialogo}

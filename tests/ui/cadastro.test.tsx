@@ -7,6 +7,8 @@ const c = vi.hoisted(() => ({
   carregarFamilia: vi.fn(),
   salvarNovaFamilia: vi.fn(),
   salvarEdicaoFamilia: vi.fn(),
+  apagarFamilia: vi.fn(),
+  FamiliaJaEntrou: class FamiliaJaEntrou extends Error {},
 }))
 
 vi.mock('../../src/data/auth', () => ({ usarSessao: () => sessao.atual, entrarComGoogle: vi.fn(), sair: vi.fn() }))
@@ -30,6 +32,7 @@ beforeEach(() => {
   c.carregarFamilia.mockReset()
   c.salvarNovaFamilia.mockReset().mockResolvedValue(undefined)
   c.salvarEdicaoFamilia.mockReset().mockResolvedValue(undefined)
+  c.apagarFamilia.mockReset().mockResolvedValue(undefined)
 })
 
 describe('cadastro de convidado', () => {
