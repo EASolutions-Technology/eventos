@@ -98,3 +98,21 @@ export function validarPresente(d: DadosPresente, opcoes: { novo?: boolean } = {
   }
   return erros
 }
+
+export const MODOS_PRESENTES = ['reserva', 'sugestoes'] as const
+export type ModoPresentes = (typeof MODOS_PRESENTES)[number]
+
+/** Sem modo gravado vale 'reserva' (eventos antigos, incluindo o casamento). */
+export const modoDe = (modo: string | undefined): ModoPresentes => (modo === 'sugestoes' ? 'sugestoes' : 'reserva')
+
+export const NUMERACAO_MAX = 60
+
+/** Numeração da aniversariante (roupa, calçado, brinquedos): texto livre, até 60 caracteres cada. */
+export function validarNumeracao(c: { roupa: string; calcado: string; brinquedos: string }): string[] {
+  const erros: string[] = []
+  const nomes: [string, string][] = [['roupa', c.roupa], ['calçado', c.calcado], ['brinquedos', c.brinquedos]]
+  for (const [nome, valor] of nomes) {
+    if (valor.trim().length > NUMERACAO_MAX) erros.push(`A numeração de ${nome} pode ter no máximo ${NUMERACAO_MAX} caracteres.`)
+  }
+  return erros
+}

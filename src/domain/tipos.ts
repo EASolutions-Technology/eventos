@@ -22,6 +22,11 @@ export interface ConfigPublica {
   pixChave?: string
   pixNome?: string
   dataLimite?: Date | null
+  /** Ausente = 'reserva'. 'sugestoes': o convidado vê ideias, sem reservar e sem Pix. */
+  modoPresentes?: 'reserva' | 'sugestoes'
+  numeracaoRoupa?: string
+  numeracaoCalcado?: string
+  numeracaoBrinquedos?: string
 }
 
 export interface Familia {

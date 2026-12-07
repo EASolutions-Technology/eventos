@@ -97,12 +97,15 @@ service cloud.firestore {
     }
     function reservaValida(e, token, id) {
       let d = request.resource.data;
+      // Evento em modo "sugestoes" não aceita reserva do convidado (só o noivo, pelo painel).
+      let modoReserva = get(/databases/$(database)/documents/eventos/$(e)).data.get('modoPresentes', 'reserva') != 'sugestoes';
       let v = vagaPath(e, d.presenteId, string(d.vaga));
       return d.keys().hasOnly(['presenteId', 'vaga', 'nomeConvidado', 'pago', 'criadoEm', 'eventoId'])
         && d.keys().hasAll(['presenteId', 'vaga', 'nomeConvidado', 'pago', 'criadoEm', 'eventoId'])
         && d.eventoId == e
         && d.presenteId is string && d.vaga is int
         && id == d.presenteId + '_' + string(d.vaga)
+        && modoReserva
         && nomeOk(d.nomeConvidado)
         && d.pago == false
         && d.criadoEm == request.time

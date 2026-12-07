@@ -39,6 +39,7 @@ beforeEach(async () => {
     await setDoc(doc(db, 'eventos/casamento/presentes/p2'), { titulo: 'Cota lua de mel', tipo: 'cota', quantidade: 2, valorCota: 100, ativo: true })
     await setDoc(doc(db, 'eventos/casamento/presentes/p3'), { titulo: 'Inativo', tipo: 'item', quantidade: 1, ativo: false })
     await setDoc(doc(db, 'eventos/casamento/acessos/noivo@teste.com'), { papel: 'noivo', email: 'noivo@teste.com' })
+    await setDoc(doc(db, 'eventos/casamento'), { titulo: 'Casamento', tipo: 'casamento' })
   })
 })
 
@@ -132,6 +133,29 @@ describe('reservar (vaga + reserva no mesmo lote)', () => {
   })
 })
 
+describe('modo sugestões: convidado não reserva', () => {
+  const setModo = (modo: string | null) =>
+    env.withSecurityRulesDisabled(async (ctx) => {
+      const dados = modo === null ? { titulo: 'Casamento', tipo: 'casamento' } : { titulo: 'Casamento', tipo: 'casamento', modoPresentes: modo }
+      await setDoc(doc(ctx.firestore(), 'eventos/casamento'), dados)
+    })
+
+  it('em modo "sugestoes", a reserva do convidado é negada', async () => {
+    await setModo('sugestoes')
+    await assertFails(lote(anon(), T, 'F001', 'p1', '0'))
+  })
+  it('o noivo ainda registra reserva no modo "sugestoes"', async () => {
+    await setModo('sugestoes')
+    await assertSucceeds(lote(noivo(), T, 'F001', 'p1', '0'))
+  })
+  it('modo "reserva" ou ausente continua aceitando a reserva do convidado', async () => {
+    await setModo('reserva')
+    await assertSucceeds(lote(anon(), T, 'F001', 'p1', '0'))
+    await setModo(null)
+    await assertSucceeds(lote(anon(), TOUT, 'F002', 'p2', '0'))
+  })
+})
+
 describe('leitura e alteração depois de reservado', () => {
   beforeEach(async () => {
     await assertSucceeds(lote(anon(), T, 'F001', 'p1', '0'))
@@ -208,6 +232,7 @@ describe('reservarEm (transação) e concorrência', () => {
         await setDoc(doc(db, 'eventos/casamento/privado/F001'), { token: T })
         await setDoc(doc(db, 'eventos/casamento/privado/F002'), { token: TOUT })
         await setDoc(doc(db, 'eventos/casamento/presentes/p1'), { titulo: 'x', tipo: 'item', quantidade: 1, ativo: true })
+        await setDoc(doc(db, 'eventos/casamento'), { titulo: 'Casamento', tipo: 'casamento' })
       })
       const r = await Promise.all([reservarEm(anon() as never, T, 'p1', 'Ana'), reservarEm(anon() as never, TOUT, 'p1', 'Bia')])
       expect([...r].sort()).toEqual(['esgotado', 'ok'])

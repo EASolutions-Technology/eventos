@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import { ouvirConfigPublica } from '../../data/convidado'
 import { ouvirPresentes, ouvirReservasDaFamilia, reservar, type PresenteComVagas, type ReservaLida } from '../../data/presentes'
 import { FalhaSalvar } from '../../domain/erros'
+import { modoDe } from '../../domain/presentes'
 import { normalizarNome } from '../../domain/nome'
 import { eventoDoToken, tokenValido } from '../../domain/token'
 import type { ConfigPublica } from '../../domain/tipos'
@@ -53,6 +54,14 @@ export default function Presentes() {
   }
 
   const titulo = (id: string) => presentes?.find((p) => p.id === id)?.titulo ?? 'Presente'
+  // Só sugestões: ninguém reserva nem paga por aqui; a página mostra ideias e a numeração.
+  const sugestoes = modoDe(config?.modoPresentes) === 'sugestoes'
+  const campos: [string, string | undefined][] = [
+    ['Roupa', config?.numeracaoRoupa],
+    ['Calçado', config?.numeracaoCalcado],
+    ['Brinquedos', config?.numeracaoBrinquedos],
+  ]
+  const numeracao = campos.filter((c): c is [string, string] => !!c[1]?.trim())
 
   return (
     <main className="inicio presentes">
@@ -67,12 +76,36 @@ export default function Presentes() {
 
       <header className="pagina__cabecalho">
         <p className="pagina__voltar"><Link to={`/c/${token}`}>← Voltar à confirmação</Link></p>
-        <p className="eyebrow">Lista do casal</p>
-        <h1 className="presentes__titulo">Lista de presentes</h1>
-        <p className="pagina__subtitulo">Escolha um presente e reserve para os outros convidados saberem. O pagamento é feito direto, por Pix ou na loja; nada é cobrado aqui.</p>
+        {sugestoes ? (
+          <>
+            <p className="eyebrow">Sugestões de presente</p>
+            <h1 className="presentes__titulo">O que ela poderia ganhar</h1>
+            <p className="pagina__subtitulo">São só ideias para ajudar na escolha. Não é preciso reservar nem pagar por aqui.</p>
+          </>
+        ) : (
+          <>
+            <p className="eyebrow">Lista do casal</p>
+            <h1 className="presentes__titulo">Lista de presentes</h1>
+            <p className="pagina__subtitulo">Escolha um presente e reserve para os outros convidados saberem. O pagamento é feito direto, por Pix ou na loja; nada é cobrado aqui.</p>
+          </>
+        )}
       </header>
 
-      {config?.pixChave && (
+      {numeracao.length > 0 && (
+        <section className="presentes__numeracao" aria-label="Numeração">
+          <p className="eyebrow">Numeração</p>
+          <dl>
+            {numeracao.map(([rotulo, valor]) => (
+              <div key={rotulo}>
+                <dt>{rotulo}</dt>
+                <dd>{valor}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+      )}
+
+      {!sugestoes && config?.pixChave && (
         <section className="presentes__pix" aria-label="Pix">
           <div className="presentes__pix-dados">
             <p className="eyebrow">Transferência via Pix</p>
@@ -84,10 +117,12 @@ export default function Presentes() {
         </section>
       )}
 
-      <div className="presentes__identificacao">
-        <label htmlFor="seu-nome">Seu nome (os noivos veem quem reservou)</label>
-        <input id="seu-nome" value={nome} maxLength={80} placeholder="Digite seu nome antes de reservar" onChange={(e) => setNome(e.target.value)} />
-      </div>
+      {!sugestoes && (
+        <div className="presentes__identificacao">
+          <label htmlFor="seu-nome">Seu nome (os noivos veem quem reservou)</label>
+          <input id="seu-nome" value={nome} maxLength={80} placeholder="Digite seu nome antes de reservar" onChange={(e) => setNome(e.target.value)} />
+        </div>
+      )}
       {erro && <p role="alert" className="aviso aviso--erro">{erro}</p>}
       {aviso && <p role="status" className="aviso aviso--sucesso">{aviso}</p>}
 
@@ -97,23 +132,25 @@ export default function Presentes() {
           <CartaoPresente
             key={p.id}
             presente={p}
-            reservar={<button type="button" disabled={ocupado} onClick={() => reservarPresente(p)}>Reservar</button>}
+            reservar={sugestoes ? null : <button type="button" disabled={ocupado} onClick={() => reservarPresente(p)}>Reservar</button>}
           />
         ))}
       </ul>
 
-      <section aria-label="Suas reservas" className="presentes__reservas">
-        <p className="eyebrow">Histórico da família</p>
-        <h2>Suas reservas</h2>
-        {reservas.length === 0 ? <p className="convidados__resumo">Nenhuma reserva ainda.</p> : (
-          <ul className="presentes__reservas-lista">
-            {reservas.map((r) => (
-              <li key={r.id}>{titulo(r.presenteId)} · reservado por {r.nomeConvidado}{r.pago ? ' · pago' : ''}</li>
-            ))}
-          </ul>
-        )}
-        <p className="presentes__nota">Para desfazer uma reserva, fale com os noivos.</p>
-      </section>
+      {!sugestoes && (
+        <section aria-label="Suas reservas" className="presentes__reservas">
+          <p className="eyebrow">Histórico da família</p>
+          <h2>Suas reservas</h2>
+          {reservas.length === 0 ? <p className="convidados__resumo">Nenhuma reserva ainda.</p> : (
+            <ul className="presentes__reservas-lista">
+              {reservas.map((r) => (
+                <li key={r.id}>{titulo(r.presenteId)} · reservado por {r.nomeConvidado}{r.pago ? ' · pago' : ''}</li>
+              ))}
+            </ul>
+          )}
+          <p className="presentes__nota">Para desfazer uma reserva, fale com os noivos.</p>
+        </section>
+      )}
     </main>
   )
 }

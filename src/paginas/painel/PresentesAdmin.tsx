@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useState } from 'react'
 import { lerPix, salvarPix } from '../../data/config'
+import { lerPresentesEvento, salvarPresentesEvento, type CamposPresentesEvento } from '../../data/modoPresentes'
 import { eventoAtual } from '../../data/escopo'
 import { ouvirConfigPublica } from '../../data/convidado'
 import { ouvirFamilias } from '../../data/familias'
 import { definirAtivo, liberar, liberarVaga, marcarPago, ouvirPresentes, ouvirReservasAdmin, salvarPresente, type PresenteComVagas, type ReservaLida } from '../../data/presentes'
 import { chavePixPublica, validarPix } from '../../domain/evento'
 import type { ItemLista } from '../../domain/lista'
-import { imagemSegura, lerValor, linkSeguro, lojaDe, rotuloLoja, validarPresente, vagasLivres, type DadosPresente } from '../../domain/presentes'
+import { imagemSegura, lerValor, linkSeguro, lojaDe, modoDe, NUMERACAO_MAX, rotuloLoja, validarNumeracao, validarPresente, vagasLivres, type DadosPresente, type ModoPresentes } from '../../domain/presentes'
 import type { ConfigPublica } from '../../domain/tipos'
 import CartaoPresente, { Foto, real } from '../convidado/CartaoPresente'
 import Acesso from './Acesso'
@@ -60,6 +61,73 @@ function CartaoPix() {
   )
 }
 
+/** Como a lista funciona (reserva ou só sugestões) e a numeração da aniversariante. */
+function CartaoModo() {
+  const [campos, setCampos] = useState<CamposPresentesEvento | null>(null)
+  const [msg, setMsg] = useState('')
+  useEffect(() => {
+    lerPresentesEvento()
+      .then(setCampos)
+      .catch(() => setMsg('Não foi possível carregar a configuração de presentes.'))
+  }, [])
+
+  if (!campos) {
+    return msg ? <p role="alert">{msg}</p> : <p role="status" className="estado-carregando">Carregando…</p>
+  }
+  const erros = validarNumeracao({ roupa: campos.numeracaoRoupa, calcado: campos.numeracaoCalcado, brinquedos: campos.numeracaoBrinquedos })
+
+  function mudar(parcial: Partial<CamposPresentesEvento>) {
+    setCampos((c) => (c ? { ...c, ...parcial } : c))
+    setMsg('')
+  }
+
+  async function salvar() {
+    if (erros.length) return
+    try {
+      await salvarPresentesEvento(campos!)
+      setMsg('Configuração salva.')
+    } catch {
+      setMsg('Não foi possível salvar. Tente de novo.')
+    }
+  }
+
+  return (
+    <section className="painel__form-cartao presentes-admin__pix" aria-label="Modo e numeração">
+      <h2>Modo e numeração</h2>
+      <p className="importar__meta">Define se os convidados reservam presentes ou só veem sugestões, e mostra a numeração da aniversariante.</p>
+      <div className="campo">
+        <label htmlFor="modo-presentes">Como funciona a lista</label>
+        <select id="modo-presentes" value={campos.modo} onChange={(e) => mudar({ modo: modoDe(e.target.value) as ModoPresentes })}>
+          <option value="reserva">Reservas e Pix: o convidado reserva um presente</option>
+          <option value="sugestoes">Só sugestões: sem reserva e sem Pix</option>
+        </select>
+      </div>
+      {campos.modo === 'sugestoes' && (
+        <p className="importar__meta">Os convidados não veem o Pix nem o botão Reservar. Os presentes e a numeração aparecem normalmente.</p>
+      )}
+      <div className="painel__grade-2">
+        <div className="campo">
+          <label htmlFor="num-roupa">Numeração de roupa</label>
+          <input id="num-roupa" value={campos.numeracaoRoupa} maxLength={NUMERACAO_MAX} placeholder="Ex.: 4 anos" onChange={(e) => mudar({ numeracaoRoupa: e.target.value })} />
+        </div>
+        <div className="campo">
+          <label htmlFor="num-calcado">Numeração de calçado</label>
+          <input id="num-calcado" value={campos.numeracaoCalcado} maxLength={NUMERACAO_MAX} placeholder="Ex.: 20" onChange={(e) => mudar({ numeracaoCalcado: e.target.value })} />
+        </div>
+        <div className="campo">
+          <label htmlFor="num-brinquedos">Numeração de brinquedos</label>
+          <input id="num-brinquedos" value={campos.numeracaoBrinquedos} maxLength={NUMERACAO_MAX} placeholder="Ex.: 3 a 5 anos" onChange={(e) => mudar({ numeracaoBrinquedos: e.target.value })} />
+        </div>
+      </div>
+      {erros.map((e) => <p key={e} role="alert">{e}</p>)}
+      <div className="convidados__acoes">
+        <button type="button" onClick={salvar} disabled={erros.length > 0}>Salvar modo e numeração</button>
+        {msg && <p role="status" className={msg.startsWith('Não') ? 'convidados__resumo' : 'aviso aviso--sucesso'}>{msg}</p>}
+      </div>
+    </section>
+  )
+}
+
 const textoValor = (p: PresenteComVagas) =>
   p.tipo === 'cota' && p.valorCota
     ? `Cota de ${real(p.valorCota)}${p.valor ? ` · total ${real(p.valor)}` : ''}`
@@ -71,13 +139,14 @@ function PreviaConvidado({ presentes }: { presentes: PresenteComVagas[] }) {
   useEffect(() => ouvirConfigPublica(setConfig, () => setConfig(null), eventoAtual()), [])
   const visiveis = presentes.filter((p) => p.ativo)
   const escondidos = presentes.length - visiveis.length
+  const sugestoes = modoDe(config?.modoPresentes) === 'sugestoes'
   return (
     <section className="presentes presentes-admin__previa-convidado" aria-label="Prévia do convidado">
       <p className="aviso">
         Prévia: é assim que o convidado vê a lista agora. O botão Reservar fica desativado aqui; os links da loja abrem de verdade, para conferir.
         {escondidos > 0 && ` ${escondidos} ${escondidos === 1 ? 'presente desativado não aparece' : 'presentes desativados não aparecem'} para o convidado.`}
       </p>
-      {config?.pixChave ? (
+      {sugestoes ? null : config?.pixChave ? (
         <section className="presentes__pix" aria-label="Pix">
           <div className="presentes__pix-dados">
             <p className="eyebrow">Transferência via Pix</p>
@@ -92,7 +161,7 @@ function PreviaConvidado({ presentes }: { presentes: PresenteComVagas[] }) {
       ) : (
         <ul className="presentes__lista">
           {visiveis.map((p) => (
-            <CartaoPresente key={p.id} presente={p} reservar={<button type="button" disabled title="Desativado na prévia">Reservar</button>} />
+            <CartaoPresente key={p.id} presente={p} reservar={sugestoes ? null : <button type="button" disabled title="Desativado na prévia">Reservar</button>} />
           ))}
         </ul>
       )}
@@ -194,6 +263,7 @@ function Painel() {
 
       {vista === 'previa' && presentes && <PreviaConvidado presentes={presentes} />}
 
+      {vista === 'gerenciar' && <CartaoModo />}
       {vista === 'gerenciar' && <CartaoPix />}
 
       {vista === 'gerenciar' && <div className="presentes-admin__layout">
