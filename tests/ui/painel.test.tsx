@@ -105,14 +105,17 @@ describe('Aprovações', () => {
     expect(li).toHaveTextContent('Escolheu: Vai')
   })
   it('aprovar chama decidir; recusar pede confirmação', async () => {
-    vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValue(true)
     render(<Aprovacoes />)
     const li = screen.getByText('Gui').closest('li')!
     fireEvent.click(within(li).getByRole('button', { name: 'Aprovar' }))
     await waitFor(() => expect(f.decidir).toHaveBeenCalledWith('t1', 'C4', 'aprovada'))
     fireEvent.click(within(li).getByRole('button', { name: 'Recusar' }))
+    const cancelar = await screen.findByRole('alertdialog')
+    fireEvent.click(within(cancelar).getByRole('button', { name: 'Cancelar' }))
     expect(f.decidir).toHaveBeenCalledTimes(1) // confirmação negada
     fireEvent.click(within(li).getByRole('button', { name: 'Recusar' }))
+    const confirmar = await screen.findByRole('alertdialog')
+    fireEvent.click(within(confirmar).getByRole('button', { name: 'Recusar pedido' }))
     await waitFor(() => expect(f.decidir).toHaveBeenLastCalledWith('t1', 'C4', 'recusada'))
   })
   it('recusadas ficam numa seção e podem ser aprovadas depois', async () => {

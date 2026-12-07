@@ -56,7 +56,7 @@ export default function CartaoPresente({ presente: p, reservar }: { presente: Pr
           {livres === 0 ? 'Esgotado' : p.tipo === 'cota' ? `restam ${livres} de ${p.quantidade}` : 'disponível'}
         </p>
       </div>
-      <div className="convidados__acoes">
+      <div className="convidados__acoes presentes__acoes">
         {livres > 0 && reservar}
         {link && (
           <a

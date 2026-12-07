@@ -164,32 +164,33 @@ function Tela({ noivo, seletor }: { noivo: boolean; seletor: ReactNode }) {
     <main className="convidados portaria">
       <div className="painel__cabecalho">
         <div>
-          <p className="eyebrow">Alisson &amp; Thais · Recepção</p>
+          <p className="eyebrow">Controle de acesso · Recepção</p>
           <h1>Portaria</h1>
         </div>
         {noivo && <a className="botao botao--secundario" href="#/painel/presenca">Voltar ao painel</a>}
       </div>
-      {seletor}
-
       {semConexao && <p role="status" aria-label="Conexão" className="convidados__aviso">Sem internet: use a lista impressa</p>}
 
-      <div className="convidados__acoes">
-        {!cameraAberta ? <button type="button" onClick={abrirCamera}>Abrir câmera</button> : <button type="button" className="botao--secundario" onClick={fecharCamera}>Fechar câmera</button>}
-        {noivo && <button type="button" className="botao--secundario" onClick={() => window.print()}>Imprimir lista da portaria</button>}
-      </div>
-      <video ref={video} className="portaria__video" playsInline muted autoPlay hidden={!cameraAberta} />
+      <section className="portaria__painel-controle" aria-label="Leitura e busca">
+        {seletor}
+        <div className="convidados__acoes">
+          {!cameraAberta ? <button type="button" onClick={abrirCamera}>Abrir câmera</button> : <button type="button" className="botao--secundario" onClick={fecharCamera}>Fechar câmera</button>}
+          {noivo && <button type="button" className="botao--secundario" onClick={() => window.print()}>Imprimir lista da portaria</button>}
+        </div>
+        <video ref={video} className="portaria__video" playsInline muted autoPlay hidden={!cameraAberta} />
 
-      <div className="campo">
-        <label htmlFor="busca-portaria">Buscar por nome</label>
-        <input id="busca-portaria" type="search" placeholder="Nome da família ou convidado" value={busca} onChange={(e) => setBusca(e.target.value)} />
-      </div>
-      {resultados.length > 0 && (
-        <ul className="portaria__resultados">
-          {resultados.map((i) => (
-            <li key={i.ingressoId}><button type="button" className="confirmacao__discreto" onClick={() => escolher(i.ingressoId)}>{i.nome}</button></li>
-          ))}
-        </ul>
-      )}
+        <div className="campo">
+          <label htmlFor="busca-portaria">Buscar por nome</label>
+          <input id="busca-portaria" type="search" placeholder="Nome da família ou convidado" value={busca} onChange={(e) => setBusca(e.target.value)} />
+        </div>
+        {resultados.length > 0 && (
+          <ul className="portaria__resultados">
+            {resultados.map((i) => (
+              <li key={i.ingressoId}><button type="button" className="confirmacao__discreto" onClick={() => escolher(i.ingressoId)}>{i.nome}</button></li>
+            ))}
+          </ul>
+        )}
+      </section>
 
       {erro && <p role="alert">{erro}</p>}
       {aviso && <p role={aviso === 'Código não reconhecido' ? 'alert' : 'status'} className={aviso === 'Código não reconhecido' ? undefined : 'aviso aviso--sucesso'}>{aviso}</p>}

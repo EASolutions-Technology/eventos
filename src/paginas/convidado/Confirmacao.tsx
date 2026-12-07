@@ -228,10 +228,16 @@ function Envoltorio({ config, topo, children }: { config: ConfigPublica | null; 
     <main className="inicio">
       {topo}
       <header className="inicio__abertura">
-        <p className="eyebrow inicio__selo">Outubro de 2028 · Convite</p>
-        <h1 className="inicio__nome">Alisson e Thais</h1>
+        <div className="inicio__abertura-conteudo">
+          <div className="inicio__abertura-texto">
+            <p className="eyebrow inicio__selo">Outubro de 2028 · Convite de Casamento</p>
+            <h1 className="inicio__nome">Alisson e Thais</h1>
+          </div>
+        </div>
       </header>
-      {children}
+      <div className="inicio__corpo">
+        {children}
+      </div>
     </main>
   )
 }

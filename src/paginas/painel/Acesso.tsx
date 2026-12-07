@@ -16,7 +16,7 @@ export default function Acesso({ exigir, children }: { exigir: Papel | Papel[]; 
   if (sessao.estado === 'carregando') {
     return (
       <main className="painel__aviso">
-        <p className="eyebrow">Alisson &amp; Thais</p>
+        <p className="eyebrow">Portal de eventos</p>
         <p role="status">Verificando acesso…</p>
       </main>
     )
@@ -25,9 +25,9 @@ export default function Acesso({ exigir, children }: { exigir: Papel | Papel[]; 
   if (sessao.estado === 'deslogado') {
     return (
       <main className="painel__aviso">
-        <p className="eyebrow">Alisson &amp; Thais · 2028</p>
-        <h1>Área dos noivos</h1>
-        <p>Entre com a conta Google autorizada para gerenciar convidados, confirmações, presentes e portaria.</p>
+        <p className="eyebrow">Portal de eventos</p>
+        <h1>Painel de gestão</h1>
+        <p>Entre com a conta Google autorizada para gerenciar eventos, convidados, confirmações, presentes e portaria.</p>
         <button type="button" onClick={async () => setErro((await entrarComGoogle()) ?? '')}>Entrar com Google</button>
         {(erro || sessao.erro) && <p role="alert">{erro || sessao.erro}</p>}
       </main>

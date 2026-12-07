@@ -77,18 +77,21 @@ describe('Convidados', () => {
   })
   it('trocar link pede confirmação, chama trocarLink e mostra o novo link', async () => {
     trocar.mockResolvedValue('N'.repeat(32))
-    vi.spyOn(window, 'confirm').mockReturnValue(true)
     render(<MemoryRouter><Convidados /></MemoryRouter>)
     const cartao = screen.getByRole('heading', { name: 'Edu' }).closest('li')!
     fireEvent.click(within(cartao).getByRole('button', { name: 'Trocar link' }))
+    const dialogo = await screen.findByRole('alertdialog')
+    expect(dialogo).toHaveTextContent(/Gerar novo link para Edu/)
+    fireEvent.click(within(dialogo).getByRole('button', { name: 'Gerar novo link' }))
     await waitFor(() => expect(trocar).toHaveBeenCalledWith(TOK(3)))
     expect(await within(cartao).findByText(/#\/c\/N{32}/)).toBeInTheDocument()
   })
   it('falha ao trocar mostra mensagem', async () => {
     trocar.mockRejectedValue(new Error('x'))
-    vi.spyOn(window, 'confirm').mockReturnValue(true)
     render(<MemoryRouter><Convidados /></MemoryRouter>)
     fireEvent.click(screen.getAllByRole('button', { name: 'Trocar link' })[0])
+    const dialogo = await screen.findByRole('alertdialog')
+    fireEvent.click(within(dialogo).getByRole('button', { name: 'Gerar novo link' }))
     expect(await screen.findByRole('alert')).toHaveTextContent(/Não foi possível trocar/)
   })
   it('usuário Google não autorizado vê "Acesso não autorizado"', () => {

@@ -16,12 +16,15 @@ export default class ErroGeral extends Component<Props, { quebrou: boolean }> {
   render() {
     if (!this.state.quebrou) return this.props.children
     return (
-      <main className="inicio">
+      <main className="inicio inicio--estado">
+        <p className="eyebrow">Portal do casamento</p>
         <h1 className="inicio__nome">Alisson e Thais</h1>
         <p role="alert">Algo deu errado ao abrir esta página. Recarregue; se continuar, avise os noivos.</p>
-        <button type="button" onClick={() => (this.props.aoRecarregar ?? (() => window.location.reload()))()}>
-          Recarregar a página
-        </button>
+        <div>
+          <button type="button" onClick={() => (this.props.aoRecarregar ?? (() => window.location.reload()))()}>
+            Recarregar a página
+          </button>
+        </div>
       </main>
     )
   }

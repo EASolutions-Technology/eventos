@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const sessao = vi.hoisted(() => ({ atual: {} as any }))
@@ -44,29 +44,33 @@ describe('Copiar lista de outro evento', () => {
   })
 
   it('copia depois de confirmar e mostra o resultado', async () => {
-    vi.spyOn(window, 'confirm').mockReturnValue(true)
     render(<CopiarLista />)
     fireEvent.change(await screen.findByLabelText('Copiar convidados de outro evento'), { target: { value: 'helena-3-anos' } })
     fireEvent.click(screen.getByRole('button', { name: 'Copiar lista' }))
+    const dialogo = await screen.findByRole('alertdialog')
+    fireEvent.click(within(dialogo).getByRole('button', { name: 'Copiar famílias' }))
     await waitFor(() => expect(d.copiarListaDe).toHaveBeenCalledWith('helena-3-anos'))
     expect(await screen.findByRole('status')).toHaveTextContent('2 famílias copiadas (5 pessoas).')
     expect(screen.getByRole('status')).toHaveTextContent('1 já existiam aqui e foram puladas.')
   })
 
   it('não copia se você cancelar a confirmação', async () => {
-    vi.spyOn(window, 'confirm').mockReturnValue(false)
     render(<CopiarLista />)
     fireEvent.change(await screen.findByLabelText('Copiar convidados de outro evento'), { target: { value: 'helena-3-anos' } })
     fireEvent.click(screen.getByRole('button', { name: 'Copiar lista' }))
+    const dialogo = await screen.findByRole('alertdialog')
+    fireEvent.click(within(dialogo).getByRole('button', { name: 'Cancelar' }))
+    expect(screen.queryByRole('alertdialog')).toBeNull()
     expect(d.copiarListaDe).not.toHaveBeenCalled()
   })
 
   it('mostra erro quando a cópia falha', async () => {
-    vi.spyOn(window, 'confirm').mockReturnValue(true)
     d.copiarListaDe.mockRejectedValueOnce(new Error('falha'))
     render(<CopiarLista />)
     fireEvent.change(await screen.findByLabelText('Copiar convidados de outro evento'), { target: { value: 'helena-3-anos' } })
     fireEvent.click(screen.getByRole('button', { name: 'Copiar lista' }))
+    const dialogo = await screen.findByRole('alertdialog')
+    fireEvent.click(within(dialogo).getByRole('button', { name: 'Copiar famílias' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Não foi possível copiar')
   })
 

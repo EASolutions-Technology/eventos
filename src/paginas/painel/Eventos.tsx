@@ -12,6 +12,7 @@ const paraInput = (v: unknown): string => {
   return d ? `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}` : ''
 }
 const deInput = (s: string): Date | undefined => (s ? new Date(s) : undefined)
+const rotuloTipo = (t?: TipoEvento) => TIPOS_EVENTO.find((x) => x.valor === t)?.rotulo ?? 'Evento'
 
 /** Identificador do evento a partir do nome: sem acento, minúsculas e hífen. */
 export const sugerirId = (titulo: string): string =>
@@ -100,95 +101,27 @@ export default function Eventos() {
   }
 
   return (
-    <section className="painel__form-cartao" aria-label="Eventos">
-      <h1>Eventos</h1>
-      <p className="importar__meta">Cada evento tem seus convidados, presentes, Pix e portaria. Escolha o evento que está gerenciando.</p>
+    <main className="convidados eventos" aria-label="Eventos">
+      <div className="painel__cabecalho">
+        <div>
+          <p className="eyebrow">Multi-eventos</p>
+          <h1>Eventos</h1>
+        </div>
+        {lista && <p className="convidados__resumo">{lista.length} {lista.length === 1 ? 'evento' : 'eventos'}</p>}
+      </div>
+      <p className="painel__descricao">Cada evento tem seus convidados, presentes, Pix e portaria. Escolha o evento que está gerenciando.</p>
 
-      <h2>Meus eventos</h2>
-      {lista === null && !erro && <p role="status" className="estado-carregando">Carregando…</p>}
-      {lista && lista.length === 0 && <p>Nenhum evento ainda. Crie o primeiro abaixo.</p>}
-      <ul className="convidados__lista">
-        {(lista ?? []).map((e) => (
-          <li key={e.id} className="convidados__cartao">
-            <strong>{e.titulo}</strong>
-            <p className="convidados__resumo">{e.papel === 'noivo' ? 'Administra' : 'Portaria'}{e.id === atual ? ' · em gerenciamento' : ''}</p>
-            {e.id !== atual && <button type="button" onClick={() => definirEventoAtual(e.id)}>Gerenciar este evento</button>}
-          </li>
-        ))}
-      </ul>
-
-      {cab && (
-        <form onSubmit={salvarAtual} className="painel__form-cartao" aria-label="Dados do evento atual">
-          <h2>Dados do evento atual</h2>
-          <div className="campo">
-            <label htmlFor="ev-titulo">Nome do evento</label>
-            <input id="ev-titulo" value={cab.titulo} maxLength={120} onChange={(e) => setCab({ ...cab, titulo: e.target.value })} />
-          </div>
-          <div className="campo">
-            <label htmlFor="ev-tipo">Tipo</label>
-            <select id="ev-tipo" value={cab.tipo} onChange={(e) => setCab({ ...cab, tipo: e.target.value as TipoEvento })}>
-              {TIPOS_EVENTO.map((t) => <option key={t.valor} value={t.valor}>{t.rotulo}</option>)}
-            </select>
-          </div>
-          <div className="painel__grade-2">
-            <div className="campo">
-              <label htmlFor="ev-inicio">Início</label>
-              <input id="ev-inicio" type="datetime-local" value={cab.inicio} onChange={(e) => setCab({ ...cab, inicio: e.target.value })} />
-            </div>
-            <div className="campo">
-              <label htmlFor="ev-fim">Fim</label>
-              <input id="ev-fim" type="datetime-local" value={cab.fim} onChange={(e) => setCab({ ...cab, fim: e.target.value })} />
-            </div>
-          </div>
-          <div className="campo">
-            <label htmlFor="ev-descricao">Descrição</label>
-            <textarea id="ev-descricao" rows={3} value={cab.descricao} maxLength={500} onChange={(e) => setCab({ ...cab, descricao: e.target.value })} />
-          </div>
-          <button type="submit">Salvar dados do evento</button>
-        </form>
-      )}
-
-      <form onSubmit={criar} className="painel__form-cartao" aria-label="Novo evento">
-        <h2>Novo evento</h2>
-        <div className="campo">
-          <label htmlFor="novo-titulo">Nome do evento</label>
-          <input id="novo-titulo" value={titulo} maxLength={120} placeholder="Ex.: Aniversário da Helena" onChange={(e) => {
-            setTitulo(e.target.value)
-            if (!idEditado) setId(sugerirId(e.target.value))
-          }} />
-        </div>
-        <div className="campo">
-          <label htmlFor="novo-id">Identificador (aparece no endereço da família)</label>
-          <input id="novo-id" value={id} maxLength={40} onChange={(e) => { setId(e.target.value.toLowerCase()); setIdEditado(true) }} />
-        </div>
-        <div className="campo">
-          <label htmlFor="novo-tipo">Tipo</label>
-          <select id="novo-tipo" value={tipo} onChange={(e) => setTipo(e.target.value as TipoEvento)}>
-            {TIPOS_EVENTO.map((t) => <option key={t.valor} value={t.valor}>{t.rotulo}</option>)}
-          </select>
-        </div>
-        <div className="painel__grade-2">
-          <div className="campo">
-            <label htmlFor="novo-inicio">Início</label>
-            <input id="novo-inicio" type="datetime-local" value={inicio} onChange={(e) => setInicio(e.target.value)} />
-          </div>
-          <div className="campo">
-            <label htmlFor="novo-fim">Fim</label>
-            <input id="novo-fim" type="datetime-local" value={fim} onChange={(e) => setFim(e.target.value)} />
-          </div>
-        </div>
-        <div className="campo">
-          <label htmlFor="novo-descricao">Descrição</label>
-          <textarea id="novo-descricao" rows={3} value={descricao} maxLength={500} onChange={(e) => setDescricao(e.target.value)} />
-        </div>
-        <button type="submit" disabled={!titulo.trim() || !id}>Criar evento</button>
-      </form>
+      {msg && <p role="status" className="aviso aviso--sucesso">{msg}</p>}
+      {erro && <p role="alert">{erro}</p>}
 
       {casamentoMigrado === false && (
         <section className="painel__form-cartao" aria-label="Casamento original">
+          <p className="eyebrow">Migração</p>
           <h2>Casamento original</h2>
           <p className="importar__meta">Os dados do casamento estão no sistema antigo. Copie-os para o novo sistema: o original fica intacto até você conferir.</p>
-          <button type="button" onClick={migrar} disabled={migrando}>{migrando ? 'Copiando…' : 'Copiar o casamento para o novo sistema'}</button>
+          <div>
+            <button type="button" onClick={migrar} disabled={migrando}>{migrando ? 'Copiando…' : 'Copiar o casamento para o novo sistema'}</button>
+          </div>
         </section>
       )}
       {resumo && (
@@ -197,8 +130,114 @@ export default function Eventos() {
         </p>
       )}
 
-      {msg && <p role="status" className="aviso aviso--sucesso">{msg}</p>}
-      {erro && <p role="alert">{erro}</p>}
-    </section>
+      <section className="eventos__bloco" aria-label="Meus eventos">
+        <h2>Meus eventos</h2>
+        {lista === null && !erro && <p role="status" className="estado-carregando">Carregando…</p>}
+        {lista && lista.length === 0 && (
+          <div className="painel__vazio">
+            <p>Nenhum evento ainda. Crie o primeiro abaixo.</p>
+          </div>
+        )}
+        <ul className="eventos__lista">
+          {(lista ?? []).map((e) => (
+            <li key={e.id} className={`eventos__cartao${e.id === atual ? ' eventos__cartao--atual' : ''}`}>
+              <div className="convidados__etiquetas">
+                <span className="selo selo--grupo">{rotuloTipo(e.tipo)}</span>
+                <span className="selo selo--codigo">{e.id}</span>
+                {e.id === atual && <span className="selo selo--confirmado">Em gerenciamento</span>}
+              </div>
+              <strong>{e.titulo}</strong>
+              <div className="eventos__cartao-rodape">
+                <p className="convidados__resumo">{e.papel === 'noivo' ? 'Administra' : 'Portaria'}{e.id === atual ? ' · em gerenciamento' : ''}</p>
+                {e.id !== atual && (
+                  <button type="button" className="botao--secundario" onClick={() => definirEventoAtual(e.id)}>
+                    Gerenciar este evento
+                  </button>
+                )}
+              </div>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <div className="eventos__grade-forms">
+        {cab && (
+          <form onSubmit={salvarAtual} className="painel__form-cartao" aria-label="Dados do evento atual">
+            <p className="eyebrow">Evento selecionado</p>
+            <h2>Dados do evento atual</h2>
+            <div className="painel__grade-2">
+              <div className="campo">
+                <label htmlFor="ev-titulo">Nome do evento</label>
+                <input id="ev-titulo" value={cab.titulo} maxLength={120} onChange={(e) => setCab({ ...cab, titulo: e.target.value })} />
+              </div>
+              <div className="campo">
+                <label htmlFor="ev-tipo">Tipo</label>
+                <select id="ev-tipo" value={cab.tipo} onChange={(e) => setCab({ ...cab, tipo: e.target.value as TipoEvento })}>
+                  {TIPOS_EVENTO.map((t) => <option key={t.valor} value={t.valor}>{t.rotulo}</option>)}
+                </select>
+              </div>
+            </div>
+            <div className="painel__grade-2">
+              <div className="campo">
+                <label htmlFor="ev-inicio">Início</label>
+                <input id="ev-inicio" type="datetime-local" value={cab.inicio} onChange={(e) => setCab({ ...cab, inicio: e.target.value })} />
+              </div>
+              <div className="campo">
+                <label htmlFor="ev-fim">Fim</label>
+                <input id="ev-fim" type="datetime-local" value={cab.fim} onChange={(e) => setCab({ ...cab, fim: e.target.value })} />
+              </div>
+            </div>
+            <div className="campo">
+              <label htmlFor="ev-descricao">Descrição</label>
+              <textarea id="ev-descricao" rows={3} value={cab.descricao} maxLength={500} onChange={(e) => setCab({ ...cab, descricao: e.target.value })} />
+            </div>
+            <div>
+              <button type="submit">Salvar dados do evento</button>
+            </div>
+          </form>
+        )}
+
+        <form onSubmit={criar} className="painel__form-cartao" aria-label="Novo evento">
+          <p className="eyebrow">Criar novo</p>
+          <h2>Novo evento</h2>
+          <div className="campo">
+            <label htmlFor="novo-titulo">Nome do evento</label>
+            <input id="novo-titulo" value={titulo} maxLength={120} placeholder="Ex.: Aniversário da Helena" onChange={(e) => {
+              setTitulo(e.target.value)
+              if (!idEditado) setId(sugerirId(e.target.value))
+            }} />
+          </div>
+          <div className="painel__grade-2">
+            <div className="campo">
+              <label htmlFor="novo-id">Identificador (aparece no endereço da família)</label>
+              <input id="novo-id" value={id} maxLength={40} onChange={(e) => { setId(e.target.value.toLowerCase()); setIdEditado(true) }} />
+            </div>
+            <div className="campo">
+              <label htmlFor="novo-tipo">Tipo</label>
+              <select id="novo-tipo" value={tipo} onChange={(e) => setTipo(e.target.value as TipoEvento)}>
+                {TIPOS_EVENTO.map((t) => <option key={t.valor} value={t.valor}>{t.rotulo}</option>)}
+              </select>
+            </div>
+          </div>
+          <div className="painel__grade-2">
+            <div className="campo">
+              <label htmlFor="novo-inicio">Início</label>
+              <input id="novo-inicio" type="datetime-local" value={inicio} onChange={(e) => setInicio(e.target.value)} />
+            </div>
+            <div className="campo">
+              <label htmlFor="novo-fim">Fim</label>
+              <input id="novo-fim" type="datetime-local" value={fim} onChange={(e) => setFim(e.target.value)} />
+            </div>
+          </div>
+          <div className="campo">
+            <label htmlFor="novo-descricao">Descrição</label>
+            <textarea id="novo-descricao" rows={3} value={descricao} maxLength={500} onChange={(e) => setDescricao(e.target.value)} />
+          </div>
+          <div>
+            <button type="submit" disabled={!titulo.trim() || !id}>Criar evento</button>
+          </div>
+        </form>
+      </div>
+    </main>
   )
 }

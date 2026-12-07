@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { usarConfirmacao } from '../../componentes/ConfirmarAcao'
 import { lerPix, salvarPix } from '../../data/config'
 import { lerPresentesEvento, salvarPresentesEvento, type CamposPresentesEvento } from '../../data/modoPresentes'
 import { eventoAtual } from '../../data/escopo'
@@ -141,7 +142,7 @@ function PreviaConvidado({ presentes }: { presentes: PresenteComVagas[] }) {
   const escondidos = presentes.length - visiveis.length
   const sugestoes = modoDe(config?.modoPresentes) === 'sugestoes'
   return (
-    <section className="presentes presentes-admin__previa-convidado" aria-label="Prévia do convidado">
+    <section className="presentes-admin__previa-convidado" aria-label="Prévia do convidado">
       <p className="aviso">
         Prévia: é assim que o convidado vê a lista agora. O botão Reservar fica desativado aqui; os links da loja abrem de verdade, para conferir.
         {escondidos > 0 && ` ${escondidos} ${escondidos === 1 ? 'presente desativado não aparece' : 'presentes desativados não aparecem'} para o convidado.`}
@@ -185,6 +186,7 @@ function Painel() {
   const [link, setLink] = useState('')
   const [imagem, setImagem] = useState('')
   const [fotoFalhou, setFotoFalhou] = useState(false)
+  const { pedir, dialogo } = usarConfirmacao()
 
   useEffect(() => ouvirPresentes({ todos: true }, setPresentes, () => setErro('Não foi possível carregar os presentes.')), [])
   useEffect(() => ouvirReservasAdmin(setReservas, () => setReservas([])), [])
@@ -359,7 +361,21 @@ function Painel() {
                   {orfas.map((n) => (
                     <p key={n} className="convidados__aviso">
                       Vaga {n + 1} ocupada sem reserva visível.{' '}
-                      <button type="button" className="botao--perigo" onClick={() => { if (window.confirm('Liberar esta vaga?')) agir(() => liberarVaga(p.id, n)) }}>Liberar vaga</button>
+                      <button
+                        type="button"
+                        className="botao--perigo"
+                        onClick={async () => {
+                          const ok = await pedir({
+                            titulo: `Liberar vaga ${n + 1}?`,
+                            mensagem: 'Esta vaga voltará a ficar disponível para reserva na lista de presentes dos convidados.',
+                            confirmar: 'Liberar vaga',
+                            perigo: true,
+                          })
+                          if (ok) agir(() => liberarVaga(p.id, n))
+                        }}
+                      >
+                        Liberar vaga
+                      </button>
                     </p>
                   ))}
                   {minhas.length > 0 && (
@@ -369,7 +385,21 @@ function Painel() {
                           <span>{r.nomeConvidado} · {nomeDe.get(r.token)}{r.pago ? ' · pago' : ''}</span>
                           <span className="confirmacao__botoes">
                             <button type="button" className={r.pago ? 'botao--secundario' : undefined} onClick={() => agir(() => marcarPago(r.token, r.id, !r.pago))}>{r.pago ? 'Desmarcar pago' : 'Marcar como pago'}</button>
-                            <button type="button" className="botao--perigo" onClick={() => { if (window.confirm(`Liberar a reserva de ${r.nomeConvidado}?`)) agir(() => liberar(r.token, r.id)) }}>Liberar</button>
+                            <button
+                              type="button"
+                              className="botao--perigo"
+                              onClick={async () => {
+                                const ok = await pedir({
+                                  titulo: `Liberar reserva de ${r.nomeConvidado}?`,
+                                  mensagem: `A reserva de ${r.nomeConvidado} será removida e a vaga voltará a ficar disponível para outros convidados.`,
+                                  confirmar: 'Liberar reserva',
+                                  perigo: true,
+                                })
+                                if (ok) agir(() => liberar(r.token, r.id))
+                              }}
+                            >
+                              Liberar
+                            </button>
                           </span>
                         </li>
                       ))}
@@ -381,6 +411,7 @@ function Painel() {
           </ul>
         </div>
       </div>}
+      {dialogo}
     </main>
   )
 }

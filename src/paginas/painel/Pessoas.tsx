@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
+import { usarConfirmacao } from '../../componentes/ConfirmarAcao'
 import {
   definirAdministrador,
   listarAdministradores,
@@ -21,6 +22,7 @@ function Tela() {
   const [ocupado, setOcupado] = useState(false)
   const [novoEmail, setNovoEmail] = useState('')
   const [novoPapeis, setNovoPapeis] = useState<Record<string, Escolha>>({})
+  const { pedir, dialogo } = usarConfirmacao()
 
   async function carregar() {
     try {
@@ -51,12 +53,18 @@ function Tela() {
     }
   }
 
-  function mudar(email: string, evento: string, novo: PapelAcesso | null) {
+  async function mudar(email: string, evento: string, novo: PapelAcesso | null) {
     const bloqueio = bloqueioDaCelula(porEvento[evento] ?? [], email, novo)
     if (bloqueio) return setErros([bloqueio])
     if (novo === null && email === eu) {
       const titulo = eventos?.find((e) => e.id === evento)?.titulo ?? evento
-      if (!window.confirm(`Retirar o seu próprio acesso a "${titulo}"? Você deixa de ver esse evento.`)) return
+      const ok = await pedir({
+        titulo: `Retirar seu acesso a "${titulo}"?`,
+        mensagem: 'Você deixará de visualizar e administrar este evento. Outro administrador precisará conceder acesso novamente caso queira voltar.',
+        confirmar: 'Retirar meu acesso',
+        perigo: true,
+      })
+      if (!ok) return
     }
     return gravar(() => (novo ? definirAdministrador(evento, email, novo) : retirarAdministrador(evento, email)))
   }
@@ -184,6 +192,7 @@ function Tela() {
           </form>
         </div>
       )}
+      {dialogo}
     </main>
   )
 }

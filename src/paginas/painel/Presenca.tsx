@@ -163,7 +163,7 @@ function Painel() {
       {itens === null && !erro && <p role="status" className="estado-carregando">Carregando…</p>}
       {itens && visiveis.length === 0 && (
         <div className="painel__vazio">
-          <p>{itens.length === 0 ? 'Nenhum convidado importado ainda. Use a aba Importar para carregar sua planilha.' : 'Nenhuma família encontrada com os filtros atuais.'}</p>
+          <p>{itens.length === 0 ? 'Nenhum convidado cadastrado ainda. Use Convidados para adicionar a primeira família.' : 'Nenhuma família encontrada com os filtros atuais.'}</p>
         </div>
       )}
       <ul className="convidados__lista">
@@ -188,11 +188,14 @@ function Painel() {
               <ul className="presenca__pessoas">
                 {i.pessoas.map((p) => (
                   <li key={p.codigo} className="presenca__pessoa">
-                    <span>
-                      <strong>{p.nome}</strong>
-                      {p.tipo === 'crianca' && ` (criança, ${p.idade !== undefined ? formatarIdade(p.idade) : 'idade não informada'})`}
-                      {p.nomeAnterior && <span className="convidados__resumo"> (antes: {p.nomeAnterior})</span>}
-                      {p.situacao === 'pendente' && <em className="confirmacao__pendente"> · aguardando aprovação</em>}
+                    <span className="convidados__membro-info">
+                      {p.foto && <img className="convidados__foto" src={p.foto} alt="" />}
+                      <span>
+                        <strong>{p.nome}</strong>
+                        {p.tipo === 'crianca' && ` (criança, ${p.idade !== undefined ? formatarIdade(p.idade) : 'idade não informada'})`}
+                        {p.nomeAnterior && <span className="convidados__resumo"> (antes: {p.nomeAnterior})</span>}
+                        {p.situacao === 'pendente' && <em className="confirmacao__pendente"> · aguardando aprovação</em>}
+                      </span>
                     </span>
                     {p.situacao !== 'pendente' && (
                       <span className="confirmacao__botoes confirmacao__grupo-rsvp">

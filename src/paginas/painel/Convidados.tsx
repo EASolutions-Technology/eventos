@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { usarConfirmacao } from '../../componentes/ConfirmarAcao'
 import { ouvirFamilias, trocarLink } from '../../data/familias'
 import { formatarIdade } from '../../domain/idade'
 import { filtrarLista, type ItemLista } from '../../domain/lista'
@@ -37,11 +38,18 @@ function Cartao({ item }: { item: ItemLista }) {
   const [trocando, setTrocando] = useState(false)
   const [erro, setErro] = useState('')
   const [copiado, setCopiado] = useState(false)
+  const { pedir, dialogo } = usarConfirmacao()
   const link = linkFamilia(base(), token)
   const r = item.resumo
 
   async function trocar() {
-    if (!window.confirm(`Gerar um link novo para ${item.nome}? O link antigo deixa de funcionar.`)) return
+    const ok = await pedir({
+      titulo: `Gerar novo link para ${item.nome}?`,
+      mensagem: 'O link antigo deixará de funcionar imediatamente e será preciso enviar o novo link para a família.',
+      confirmar: 'Gerar novo link',
+      perigo: true,
+    })
+    if (!ok) return
     setTrocando(true)
     setErro('')
     try {
@@ -74,13 +82,15 @@ function Cartao({ item }: { item: ItemLista }) {
         <ul className="convidados__membros" aria-label={`Integrantes de ${item.nome}`}>
           {item.pessoas.map((p) => (
             <li key={p.codigo} className="convidados__membro">
-              {p.foto && <img className="convidados__foto" src={p.foto} alt="" />}
-              <span>
-                <strong className="convidados__membro-nome">
-                  {p.nome}
-                  {p.tipo === 'crianca' ? ` (${p.idade !== undefined ? formatarIdade(p.idade) : 'idade não informada'})` : ''}
-                </strong>
-                {p.nomeAnterior && <span className="convidados__resumo"> · antes: {p.nomeAnterior}</span>}
+              <span className="convidados__membro-info">
+                {p.foto && <img className="convidados__foto" src={p.foto} alt="" />}
+                <span>
+                  <strong className="convidados__membro-nome">
+                    {p.nome}
+                    {p.tipo === 'crianca' ? ` (${p.idade !== undefined ? formatarIdade(p.idade) : 'idade não informada'})` : ''}
+                  </strong>
+                  {p.nomeAnterior && <span className="convidados__resumo"> · antes: {p.nomeAnterior}</span>}
+                </span>
               </span>
               <span className={`selo ${classePresenca(p)}`}>{rotuloPresenca(p)}</span>
             </li>
@@ -95,7 +105,7 @@ function Cartao({ item }: { item: ItemLista }) {
           <a className="botao" href={linkWhatsApp(item.telefone, montarMensagem(item.nome, link))} target="_blank" rel="noopener noreferrer">
             Enviar por WhatsApp
           </a>
-          <Link className="botao--secundario" to={`/painel/convidados/${item.token}`}>Editar</Link>
+          <Link className="botao botao--secundario" to={`/painel/convidados/${item.token}`}>Editar</Link>
           <button type="button" className="botao--secundario" onClick={async () => { await navigator.clipboard?.writeText(link); setCopiado(true) }}>
             {copiado ? 'Link copiado' : 'Copiar link'}
           </button>
@@ -103,6 +113,7 @@ function Cartao({ item }: { item: ItemLista }) {
         </div>
         {erro && <p role="alert">{erro}</p>}
       </div>
+      {dialogo}
     </li>
   )
 }

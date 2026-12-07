@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { usarConfirmacao } from '../../componentes/ConfirmarAcao'
 import { decidir, ouvirFamilias } from '../../data/familias'
 import { formatarIdade } from '../../domain/idade'
 import type { ItemLista } from '../../domain/lista'
@@ -14,6 +15,7 @@ const tipo = (p: Pessoa) =>
 function Painel() {
   const [itens, setItens] = useState<ItemLista[] | null>(null)
   const [erro, setErro] = useState('')
+  const { pedir, dialogo } = usarConfirmacao()
 
   useEffect(() => ouvirFamilias(setItens, () => setErro('Não foi possível carregar os pedidos.')), [])
   const pendentes: Linha[] = useMemo(
@@ -26,7 +28,15 @@ function Painel() {
   )
 
   async function mudar(p: Linha, situacao: 'aprovada' | 'recusada') {
-    if (situacao === 'recusada' && !window.confirm(`Recusar ${p.nome}?`)) return
+    if (situacao === 'recusada') {
+      const ok = await pedir({
+        titulo: `Recusar ${p.nome}?`,
+        mensagem: 'O pedido será movido para a lista de recusadas e não entrará na contagem de presença. Você poderá aprová-lo depois se mudar de ideia.',
+        confirmar: 'Recusar pedido',
+        perigo: true,
+      })
+      if (!ok) return
+    }
     setErro('')
     try {
       await decidir(p.token, p.codigo, situacao)
@@ -59,8 +69,12 @@ function Painel() {
       <p className="painel__descricao">Quem foi pedido por um convidado só conta nos totais depois de aprovado.</p>
       {erro && <p role="alert">{erro}</p>}
       {itens === null && !erro && <p role="status" className="estado-carregando">Carregando…</p>}
-      {itens && pendentes.length === 0 && <p className="convidados__resumo">Nenhum pedido aguardando aprovação.</p>}
-      <ul className="convidados__lista">
+      {itens && pendentes.length === 0 && (
+        <div className="painel__vazio">
+          <p>Nenhum pedido aguardando aprovação.</p>
+        </div>
+      )}
+      <ul className="convidados__lista convidados__lista--grade">
         {pendentes.map((p) => linha(p, [
           Botao('Aprovar', () => mudar(p, 'aprovada')),
           Botao('Recusar', () => mudar(p, 'recusada'), 'botao--perigo'),
@@ -69,11 +83,12 @@ function Painel() {
       {recusadas.length > 0 && (
         <>
           <h2>Recusadas</h2>
-          <ul className="convidados__lista">
+          <ul className="convidados__lista convidados__lista--grade">
             {recusadas.map((p) => linha(p, [Botao('Aprovar', () => mudar(p, 'aprovada'), 'botao--secundario')]))}
           </ul>
         </>
       )}
+      {dialogo}
     </main>
   )
 }

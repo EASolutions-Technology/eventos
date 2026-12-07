@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { usarConfirmacao } from '../../componentes/ConfirmarAcao'
 import { copiarListaDe } from '../../data/copia'
 import { usarEventoAtual } from '../../data/escopo'
 import { listarMeusEventos, type EventoResumo } from '../../data/eventos'
@@ -17,6 +18,7 @@ export default function CopiarLista() {
   const [origem, setOrigem] = useState('')
   const [ocupado, setOcupado] = useState(false)
   const [aviso, setAviso] = useState<Aviso | null>(null)
+  const { pedir, dialogo } = usarConfirmacao()
 
   useEffect(() => {
     listarMeusEventos(email)
@@ -31,11 +33,14 @@ export default function CopiarLista() {
 
   async function copiar() {
     if (!escolhido) return
-    const pergunta =
-      `Copiar as famílias de "${escolhido.titulo}" para este evento?\n\n` +
-      'As famílias entram com os mesmos nomes, telefones e pessoas, sem respostas. ' +
-      'Famílias que já têm o mesmo nome aqui são puladas.'
-    if (!window.confirm(pergunta)) return
+    const ok = await pedir({
+      titulo: `Copiar lista de "${escolhido.titulo}"?`,
+      mensagem:
+        'As famílias entram neste evento com os mesmos nomes, telefones e pessoas, sem respostas de presença.\n\n' +
+        'Famílias que já têm o mesmo nome aqui são puladas automaticamente.',
+      confirmar: 'Copiar famílias',
+    })
+    if (!ok) return
     setOcupado(true)
     setAviso(null)
     try {
@@ -76,6 +81,7 @@ export default function CopiarLista() {
           {aviso.texto}
         </p>
       )}
+      {dialogo}
     </div>
   )
 }

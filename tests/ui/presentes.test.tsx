@@ -344,7 +344,6 @@ describe('PresentesAdmin', () => {
     await waitFor(() => expect(d.definirAtivo).toHaveBeenCalledWith('p5', true))
   })
   it('mostra quem reservou, marca pago e libera', async () => {
-    vi.spyOn(window, 'confirm').mockReturnValue(true)
     render(<PresentesAdmin />)
     em(() => d.emitirPresentes(todos))
     em(() => d.emitirReservas([{ token: TOKEN, id: 'p1_0', presenteId: 'p1', vaga: 0, nomeConvidado: 'Ana Teste', pago: false }]))
@@ -354,16 +353,19 @@ describe('PresentesAdmin', () => {
     fireEvent.click(within(li).getByRole('button', { name: 'Marcar como pago' }))
     await waitFor(() => expect(d.marcarPago).toHaveBeenCalledWith(TOKEN, 'p1_0', true))
     fireEvent.click(within(li).getByRole('button', { name: 'Liberar' }))
+    const dialogo = await screen.findByRole('alertdialog')
+    fireEvent.click(within(dialogo).getByRole('button', { name: 'Liberar reserva' }))
     await waitFor(() => expect(d.liberar).toHaveBeenCalledWith(TOKEN, 'p1_0'))
   })
   it('vaga ocupada sem reserva visível (órfã) pode ser liberada pelo noivo', async () => {
-    vi.spyOn(window, 'confirm').mockReturnValue(true)
     render(<PresentesAdmin />)
     em(() => d.emitirPresentes([{ id: 'p9', titulo: 'Órfão', tipo: 'cota', quantidade: 3, ativo: true, ocupadas: [1] }]))
     em(() => d.emitirReservas([]))
     const li = screen.getByText('Órfão').closest('li')!
     expect(li).toHaveTextContent(/sem reserva visível/)
     fireEvent.click(within(li).getByRole('button', { name: 'Liberar vaga' }))
+    const dialogo = await screen.findByRole('alertdialog')
+    fireEvent.click(within(dialogo).getByRole('button', { name: 'Liberar vaga' }))
     await waitFor(() => expect(d.liberarVaga).toHaveBeenCalledWith('p9', 1))
   })
   it('portaria não vê os presentes do painel', () => {

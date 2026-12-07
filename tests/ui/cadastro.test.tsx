@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -102,5 +102,32 @@ describe('cadastro de convidado', () => {
     c.carregarFamilia.mockResolvedValue(null)
     abrir('/painel/convidados/naoexiste')
     expect(await screen.findByRole('alert')).toHaveTextContent('Família não encontrada')
+  })
+
+  it('remover pessoa existente pede confirmação em modal da aplicação', async () => {
+    c.carregarFamilia.mockResolvedValue({
+      token: 'tok1',
+      codigo: 'F001',
+      ingressoId: 'ing1',
+      nome: 'Família Velha',
+      pessoas: [
+        { codigo: 'C0001', nome: 'Ana', tipo: 'adulto', presenca: 'confirmado', situacao: 'aprovada', removida: false, origem: 'painel' },
+        { codigo: 'C0002', nome: 'Roberta', tipo: 'adulto', presenca: 'aguardando', situacao: 'aprovada', removida: false, origem: 'painel' },
+      ],
+    })
+    abrir('/painel/convidados/tok1')
+    expect(await screen.findByLabelText('Nome da pessoa 2')).toHaveValue('Roberta')
+
+    fireEvent.click(screen.getAllByRole('button', { name: 'Remover' })[1])
+    const dialogo = await screen.findByRole('alertdialog')
+    expect(dialogo).toHaveTextContent('Remover Roberta?')
+    fireEvent.click(within(dialogo).getByRole('button', { name: 'Cancelar' }))
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+    expect(screen.getByLabelText('Nome da pessoa 2')).toHaveValue('Roberta')
+
+    fireEvent.click(screen.getAllByRole('button', { name: 'Remover' })[1])
+    const dialogo2 = await screen.findByRole('alertdialog')
+    fireEvent.click(within(dialogo2).getByRole('button', { name: 'Remover pessoa' }))
+    await waitFor(() => expect(screen.queryByLabelText('Nome da pessoa 2')).toBeNull())
   })
 })
