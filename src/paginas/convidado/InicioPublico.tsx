@@ -67,7 +67,7 @@ export default function InicioPublico() {
   if (erro) {
     return (
       <main className="inicio inicio--estado">
-        <p className="eyebrow">Portal do casamento</p>
+        <p className="eyebrow">Portal de eventos</p>
         <h1 className="inicio__nome">Alisson e Thais</h1>
         <p role="alert" className="aviso aviso--erro">Não foi possível carregar as informações. Tente de novo em instantes.</p>
         {acoes}
@@ -77,7 +77,7 @@ export default function InicioPublico() {
   if (config === undefined) {
     return (
       <main className="inicio inicio--estado">
-        <p className="eyebrow">Portal do casamento</p>
+        <p className="eyebrow">Portal de eventos</p>
         <h1 className="inicio__nome">Alisson e Thais</h1>
         <p role="status" className="estado-carregando">Carregando…</p>
       </main>
