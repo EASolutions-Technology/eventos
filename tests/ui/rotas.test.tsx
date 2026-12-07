@@ -105,16 +105,19 @@ describe('rotas', () => {
     render(<App />)
     expect(await screen.findByText('Acesso não autorizado')).toBeInTheDocument()
   })
-  it('rota desconhecida mostra a página inicial', async () => {
+  it('rota desconhecida mostra a página inicial do portal', async () => {
     ir('#/qualquer-coisa')
     render(<App />)
-    expect(await screen.findByText('Igreja a confirmar')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Seu convite' })).toBeInTheDocument()
+    expect(screen.getByText('Portal de eventos')).toBeInTheDocument()
   })
-  it('página inicial sem config ainda mostra "Em breve", nunca tela em branco', async () => {
-    cfg.valor = null
+  it('página inicial não mostra dados de casamento nem nomes dos noivos', async () => {
     ir('#/')
     render(<App />)
-    expect(await screen.findByText(/Em breve/)).toBeInTheDocument()
+    await screen.findByRole('heading', { name: 'Seu convite' })
+    expect(screen.queryByText('Igreja a confirmar')).toBeNull()
+    expect(screen.queryByText('Alisson e Thais')).toBeNull()
+    expect(screen.queryByText(/Convite de Casamento/)).toBeNull()
   })
 })
 
