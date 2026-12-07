@@ -1,5 +1,6 @@
 import { createContext, useContext, useState, type ReactNode } from 'react'
 import { entrarComGoogle, sair, usarSessao, type Papel } from '../../data/auth'
+import { migrarCasamento } from '../../data/migracao'
 import EscolhaEvento from '../EscolhaEvento'
 
 const EmailLogado = createContext('')
@@ -10,6 +11,7 @@ export const usarEmailLogado = () => useContext(EmailLogado)
 export default function Acesso({ exigir, children }: { exigir: Papel | Papel[]; children: ReactNode }) {
   const sessao = usarSessao()
   const [erro, setErro] = useState('')
+  const [migrando, setMigrando] = useState(false)
 
   if (sessao.estado === 'carregando') {
     return (
@@ -33,12 +35,39 @@ export default function Acesso({ exigir, children }: { exigir: Papel | Papel[]; 
   }
   const aceitos = Array.isArray(exigir) ? exigir : [exigir]
   if (sessao.papel === null || !aceitos.includes(sessao.papel)) {
+    const email = sessao.email
+    // Sem acesso ao evento ainda (ex.: casamento antes da migração): o noivo copia os dados daqui.
+    // As regras só deixam a migração a quem já está autorizado como noivo no sistema antigo.
+    const podeMigrar = aceitos.includes('noivo')
+    async function migrar() {
+      setMigrando(true)
+      setErro('')
+      try {
+        await migrarCasamento(email)
+        window.location.reload()
+      } catch {
+        setErro('Não foi possível migrar. Confira se esta conta é de um dos noivos e tente de novo.')
+        setMigrando(false)
+      }
+    }
     return (
       <main className="painel__aviso">
         <p className="eyebrow">Permissão necessária</p>
         <h1>Acesso não autorizado</h1>
-        <p>{sessao.erro ?? `A conta ${sessao.email} não tem permissão para este evento.`}</p>
-        <EscolhaEvento email={sessao.email} />
+        <p>{sessao.erro ?? `A conta ${email} não tem permissão para este evento.`}</p>
+        <EscolhaEvento email={email} />
+        {podeMigrar && (
+          <section className="painel__aviso-bloco" aria-label="Migrar o casamento">
+            <p>
+              Se você é um dos noivos e ainda não copiou o casamento para o novo sistema, faça isso agora.
+              Os dados atuais são copiados; nada é apagado.
+            </p>
+            <button type="button" className="botao" onClick={migrar} disabled={migrando}>
+              {migrando ? 'Migrando…' : 'Migrar o casamento'}
+            </button>
+            {erro && <p role="alert">{erro}</p>}
+          </section>
+        )}
         <button type="button" className="botao--secundario" onClick={() => sair()}>Sair</button>
       </main>
     )
