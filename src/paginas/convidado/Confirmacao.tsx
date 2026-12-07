@@ -4,6 +4,7 @@ import { corrigirIdade, corrigirNome, ouvirConfigPublica, ouvirConvidado, pedirP
 import { FalhaSalvar } from '../../domain/erros'
 import { formatarIdade, idadeValida } from '../../domain/idade'
 import { normalizarNome } from '../../domain/nome'
+import { marcaDoEvento } from '../../domain/tipoEvento'
 import { eventoDoToken, novoCodigoPessoa, tokenValido } from '../../domain/token'
 import type { ConfigPublica, Pessoa, Tipo } from '../../domain/tipos'
 import Inicio from './Inicio'
@@ -208,10 +209,10 @@ function NovaPessoa({ token, executar }: { token: string; executar: Executar }) 
   )
 }
 
-function BarraConvidado({ token }: { token: string }) {
+function BarraConvidado({ token, config }: { token: string; config: ConfigPublica | null }) {
   return (
     <nav className="convidado__topo" aria-label="Navegação do convite">
-      <span className="convidado__marca">A &amp; T</span>
+      <span className="convidado__marca">{marcaDoEvento(config)}</span>
       <div className="convidado__links">
         <span className="convidado__link convidado__link--ativo" aria-current="page">Convite</span>
         <Link className="convidado__link" to={`/c/${token}/presentes`}>Presentes</Link>
@@ -230,8 +231,8 @@ function Envoltorio({ config, topo, children }: { config: ConfigPublica | null; 
       <header className="inicio__abertura">
         <div className="inicio__abertura-conteudo">
           <div className="inicio__abertura-texto">
-            <p className="eyebrow inicio__selo">Outubro de 2028 · Convite de Casamento</p>
-            <h1 className="inicio__nome">Alisson e Thais</h1>
+            <p className="eyebrow inicio__selo">Portal de eventos</p>
+            <h1 className="inicio__nome">Seu convite</h1>
           </div>
         </div>
       </header>
@@ -289,7 +290,7 @@ export default function Confirmacao() {
   const totalPessoas = familia.estado === 'ok' ? familia.pessoas.filter((p) => p.situacao !== 'pendente').length : 0
 
   return (
-    <Envoltorio config={config} topo={familia.estado === 'ok' ? <BarraConvidado token={token} /> : undefined}>
+    <Envoltorio config={config} topo={familia.estado === 'ok' ? <BarraConvidado token={token} config={config} /> : undefined}>
       <section className="confirmacao" aria-labelledby="titulo-confirmacao">
         <div className="confirmacao__topo">
           <div>

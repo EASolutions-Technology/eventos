@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import { ouvirConfigPublica } from '../../data/convidado'
 import { ouvirPresentes, ouvirReservasDaFamilia, reservar, type PresenteComVagas, type ReservaLida } from '../../data/presentes'
 import { FalhaSalvar } from '../../domain/erros'
+import { ehCasamento, marcaDoEvento } from '../../domain/tipoEvento'
 import { modoDe } from '../../domain/presentes'
 import { normalizarNome } from '../../domain/nome'
 import { eventoDoToken, tokenValido } from '../../domain/token'
@@ -66,7 +67,7 @@ export default function Presentes() {
   return (
     <main className="inicio presentes">
       <nav className="convidado__topo" aria-label="Navegação do convite">
-        <span className="convidado__marca">A &amp; T</span>
+        <span className="convidado__marca">{marcaDoEvento(config)}</span>
         <div className="convidado__links">
           <Link className="convidado__link" to={`/c/${token}`}>Convite</Link>
           <span className="convidado__link convidado__link--ativo" aria-current="page">Presentes</span>
@@ -84,7 +85,7 @@ export default function Presentes() {
           </>
         ) : (
           <>
-            <p className="eyebrow">Lista do casal</p>
+            <p className="eyebrow">{config && ehCasamento(config.tipo) ? 'Lista do casal' : 'Presentes'}</p>
             <h1 className="presentes__titulo">Lista de presentes</h1>
             <p className="pagina__subtitulo">Escolha um presente e reserve para os outros convidados saberem. O pagamento é feito direto, por Pix ou na loja; nada é cobrado aqui.</p>
           </>

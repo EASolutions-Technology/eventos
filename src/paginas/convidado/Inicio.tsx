@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { faltam } from '../../domain/contagem'
+import { ehCasamento, rotuloDoTipo } from '../../domain/tipoEvento'
 import type { ConfigPublica } from '../../domain/tipos'
 
 const formatarData = (aaaammdd: string): string =>
@@ -18,6 +19,17 @@ const diaMes = (aaaammdd: string): { dia: string; mesAno: string } => {
   return { dia, mesAno }
 }
 
+const formatarDataHora = (d: Date): string =>
+  new Intl.DateTimeFormat('pt-BR', {
+    timeZone: 'America/Sao_Paulo',
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(d)
+
 interface Props {
   config: ConfigPublica
   agora?: Date
@@ -25,7 +37,50 @@ interface Props {
   children?: ReactNode
 }
 
+/** Convite de evento que não é casamento: sem cerimônias, datas de 2028 nem contagem para o casamento. */
+function ConviteGenerico({ config, topo, children }: { config: ConfigPublica; topo?: ReactNode; children?: ReactNode }) {
+  const titulo = config.titulo?.trim() || 'Seu convite'
+  const quando = config.inicio ? formatarDataHora(config.inicio) : null
+  return (
+    <main className="inicio">
+      {topo}
+      <header className="inicio__abertura">
+        <div className="inicio__abertura-conteudo">
+          <div className="inicio__abertura-texto">
+            <p className="eyebrow inicio__selo">{rotuloDoTipo(config.tipo)}</p>
+            <h1 className="inicio__nome">{titulo}</h1>
+            {config.mensagem && <p className="inicio__mensagem">{config.mensagem}</p>}
+          </div>
+          {config.fotoDataUrl && (
+            <figure className="inicio__moldura">
+              <img className="inicio__foto" src={config.fotoDataUrl} alt={titulo} />
+            </figure>
+          )}
+        </div>
+      </header>
+
+      <div className="inicio__corpo">
+        <section className="inicio__datas" aria-label="Local e horário">
+          <article className="inicio__evento inicio__evento--destaque">
+            <div className="inicio__evento-topo">
+              <p className="eyebrow">Quando e onde</p>
+            </div>
+            <h2>Local e horário</h2>
+            <p className="inicio__local">{config.festaLocal || 'Local a confirmar'}</p>
+            {quando ? <p className="inicio__quando">{quando}</p> : <p className="inicio__quando">Horário a confirmar</p>}
+            {config.festaEndereco && <p className="inicio__endereco">{config.festaEndereco}</p>}
+          </article>
+        </section>
+        {children}
+      </div>
+    </main>
+  )
+}
+
 export default function Inicio({ config, agora = new Date(), topo, children }: Props) {
+  if (!ehCasamento(config.tipo)) {
+    return <ConviteGenerico config={config} topo={topo}>{children}</ConviteGenerico>
+  }
   const dataCivil = config.dataCivil || '2028-10-21'
   const igrejaData = config.igrejaData || '2028-10-28T11:00:00-03:00'
   const festaHora = config.festaHora || '12:00'

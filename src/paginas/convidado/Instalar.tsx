@@ -6,7 +6,7 @@ export default function Instalar() {
   return (
     <main className="inicio inicio--estado instalar">
       <article className="instalar__cartao">
-        <p className="eyebrow">Alisson &amp; Thais · Aplicativo</p>
+        <p className="eyebrow">Portal de eventos · Aplicativo</p>
         <h1 className="instalar__titulo">Instalar o aplicativo</h1>
 
         {instalacao.modo === 'instalado' && (

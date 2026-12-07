@@ -25,3 +25,9 @@ export async function salvarNovaFamilia(_f: FamiliaEditavel): Promise<void> {
 export async function salvarEdicaoFamilia(_atual: FamiliaParaEditar, _f: FamiliaEditavel): Promise<void> {
   await new Promise((r) => setTimeout(r, 300))
 }
+
+export class FamiliaJaEntrou extends Error {}
+
+export async function apagarFamilia(_atual: FamiliaParaEditar): Promise<void> {
+  await new Promise((r) => setTimeout(r, 300))
+}

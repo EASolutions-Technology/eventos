@@ -7,7 +7,11 @@ const m = vi.hoisted(() => ({
   toDataURL: vi.fn(),
   emitir: (_: unknown) => {},
 }))
-vi.mock('../../src/data/convidado', () => ({ ouvirConvidado: m.ouvirConvidado }))
+vi.mock('../../src/data/convidado', () => ({
+  ouvirConvidado: m.ouvirConvidado,
+  // sem configuração: o ingresso cai no cabeçalho do casamento original
+  ouvirConfigPublica: (cb: (c: unknown) => void) => { cb(null); return () => {} },
+}))
 vi.mock('qrcode', () => ({ toDataURL: m.toDataURL, default: { toDataURL: m.toDataURL } }))
 
 import Ingresso from '../../src/paginas/convidado/Ingresso'

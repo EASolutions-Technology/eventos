@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { ouvirConvidado, type EstadoFamilia } from '../../data/convidado'
+import { ouvirConfigPublica, ouvirConvidado, type EstadoFamilia } from '../../data/convidado'
 import { codigoQR, confirmadosDe } from '../../domain/entrada'
-import { tokenValido } from '../../domain/token'
+import { ehCasamento, marcaDoEvento } from '../../domain/tipoEvento'
+import { eventoDoToken, tokenValido } from '../../domain/token'
+import type { ConfigPublica } from '../../domain/tipos'
 
 const MSG_INVALIDO = 'Este link não é válido. Peça um novo aos noivos.'
 
@@ -11,8 +13,10 @@ export default function Ingresso() {
   const valido = tokenValido(token)
   const [familia, setFamilia] = useState<EstadoFamilia>({ estado: 'carregando' })
   const [qr, setQr] = useState<string | null>(null)
+  const [config, setConfig] = useState<ConfigPublica | null>(null)
 
   useEffect(() => (valido ? ouvirConvidado(token, setFamilia) : undefined), [token, valido])
+  useEffect(() => (valido ? ouvirConfigPublica(setConfig, () => setConfig(null), eventoDoToken(token)) : undefined), [valido, token])
 
   const ingressoId = familia.estado === 'ok' ? familia.ingressoId : undefined
   const confirmados = familia.estado === 'ok' ? familia.pessoas.filter((p) => confirmadosDe([p]) === 1) : []
@@ -46,7 +50,7 @@ export default function Ingresso() {
   return (
     <main className="inicio ingresso">
       <nav className="convidado__topo" aria-label="Navegação do convite">
-        <span className="convidado__marca">A &amp; T</span>
+        <span className="convidado__marca">{marcaDoEvento(config)}</span>
         <div className="convidado__links">
           <Link className="convidado__link" to={`/c/${token}`}>Convite</Link>
           <Link className="convidado__link" to={`/c/${token}/presentes`}>Presentes</Link>
@@ -65,7 +69,9 @@ export default function Ingresso() {
         <article className="ingresso__bilhete">
           <div className="ingresso__bilhete-topo">
             <div>
-              <p className="eyebrow">Alisson e Thais · 2028</p>
+              {config && (
+                <p className="eyebrow">{ehCasamento(config.tipo) ? 'Alisson e Thais · 2028' : config.titulo ?? 'Ingresso'}</p>
+              )}
               <h2>{familia.nome}</h2>
             </div>
             {confirmados.length > 0 && (

@@ -77,7 +77,12 @@ export function ouvirConfigPublica(
     (s) => {
       if (!s.exists()) return cb(null)
       const d = s.data()
-      cb({ ...(d as ConfigPublica), dataLimite: d.dataLimite ? (d.dataLimite as Timestamp).toDate() : null })
+      const inicio = d.inicio as Timestamp | undefined
+      cb({
+        ...(d as ConfigPublica),
+        dataLimite: d.dataLimite ? (d.dataLimite as Timestamp).toDate() : null,
+        inicio: typeof inicio?.toDate === 'function' ? inicio.toDate() : null,
+      })
     },
     erro,
   )

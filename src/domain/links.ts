@@ -1,3 +1,4 @@
+import { ehCasamento } from './tipoEvento'
 import { TOKEN_RE } from './token'
 
 export const semAcento = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
@@ -39,8 +40,16 @@ export function linkWhatsApp(telefone: string | undefined, texto: string): strin
   return `https://wa.me/${numero ?? ''}?text=${encodeURIComponent(texto)}`
 }
 
-export const montarMensagem = (nomeFamilia: string, link: string): string =>
-  `Olá, ${nomeFamilia}! Aqui está o convite do casamento de Alisson e Thais. Confirme a presença de vocês por este link: ${link}`
+/** Sem evento informado, a mensagem é a do casamento original (como antes). Outros eventos citam o próprio título. */
+export function montarMensagem(nomeFamilia: string, link: string, evento?: { tipo?: string; titulo?: string }): string {
+  const convite =
+    !evento || ehCasamento(evento.tipo)
+      ? 'o convite do casamento de Alisson e Thais'
+      : evento.titulo?.trim()
+        ? `o convite de ${evento.titulo.trim()}`
+        : 'o convite do evento'
+  return `Olá, ${nomeFamilia}! Aqui está ${convite}. Confirme a presença de vocês por este link: ${link}`
+}
 
 const colador = new Intl.Collator('pt-BR', { sensitivity: 'base' })
 

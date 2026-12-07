@@ -27,6 +27,10 @@ export interface ConfigPublica {
   numeracaoRoupa?: string
   numeracaoCalcado?: string
   numeracaoBrinquedos?: string
+  /** Eventos que não são casamento: nome, tipo e início. O casamento usa as datas acima. */
+  titulo?: string
+  tipo?: string
+  inicio?: Date | null
 }
 
 export interface Familia {

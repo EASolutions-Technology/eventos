@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { usarConfirmacao } from '../../componentes/ConfirmarAcao'
+import { eventoAtual } from '../../data/escopo'
 import { ouvirFamilias, trocarLink } from '../../data/familias'
+import { evento as lerEvento } from '../../data/eventos'
 import { formatarIdade } from '../../domain/idade'
 import { filtrarLista, type ItemLista } from '../../domain/lista'
 import { linkFamilia, linkWhatsApp, montarMensagem } from '../../domain/links'
@@ -33,7 +35,9 @@ const classePresenca = (p: Pessoa) =>
         ? 'selo--nao'
         : 'selo--aguardando'
 
-function Cartao({ item }: { item: ItemLista }) {
+type DadosDoEvento = { tipo?: string; titulo?: string }
+
+function Cartao({ item, evento }: { item: ItemLista; evento?: DadosDoEvento }) {
   const [token, setToken] = useState(item.token)
   const [trocando, setTrocando] = useState(false)
   const [erro, setErro] = useState('')
@@ -102,7 +106,7 @@ function Cartao({ item }: { item: ItemLista }) {
       <div className="convidados__rodape-cartao">
         <p className="convidados__link">{link}</p>
         <div className="convidados__acoes">
-          <a className="botao" href={linkWhatsApp(item.telefone, montarMensagem(item.nome, link))} target="_blank" rel="noopener noreferrer">
+          <a className="botao" href={linkWhatsApp(item.telefone, montarMensagem(item.nome, link, evento))} target="_blank" rel="noopener noreferrer">
             Enviar por WhatsApp
           </a>
           <Link className="botao botao--secundario" to={`/painel/convidados/${item.token}`}>Editar</Link>
@@ -128,6 +132,15 @@ function Lista() {
   const [erro, setErro] = useState('')
 
   useEffect(() => ouvirFamilias(setItens, () => setErro('Não foi possível carregar os convidados.')), [])
+  // Título e tipo do evento atual: a mensagem do WhatsApp cita o evento certo.
+  const [dadosEvento, setDadosEvento] = useState<DadosDoEvento | undefined>(undefined)
+  useEffect(() => {
+    let vivo = true
+    lerEvento(eventoAtual())
+      .then((d) => vivo && d && setDadosEvento({ tipo: d.tipo as string | undefined, titulo: d.titulo as string | undefined }))
+      .catch(() => undefined)
+    return () => { vivo = false }
+  }, [])
 
   const grupos = useMemo(() => {
     const mapa = new Map<string, number>()
@@ -252,7 +265,7 @@ function Lista() {
         </div>
       )}
       <ul className="convidados__lista convidados__lista--grade">
-        {visiveis.map((i) => <Cartao key={i.token} item={i} />)}
+        {visiveis.map((i) => <Cartao key={i.token} item={i} evento={dadosEvento} />)}
       </ul>
     </main>
   )
