@@ -6,6 +6,7 @@ import { filtrarLista, type ItemLista } from '../../domain/lista'
 import { linkFamilia, linkWhatsApp, montarMensagem } from '../../domain/links'
 import type { Pessoa } from '../../domain/tipos'
 import Acesso from './Acesso'
+import CopiarLista from './CopiarLista'
 import Filtros from './Filtros'
 
 const base = () => window.location.origin + window.location.pathname
@@ -166,6 +167,7 @@ function Lista() {
               {visiveis.length} de {itens.length} famílias · {totalPessoasVisiveis} {totalPessoasVisiveis === 1 ? 'pessoa' : 'pessoas'}
             </p>
           )}
+          <CopiarLista />
           <Link className="botao" to="/painel/convidados/nova">Novo convidado</Link>
         </div>
       </div>

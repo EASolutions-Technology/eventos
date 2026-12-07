@@ -2520,3 +2520,15 @@ button.filtros__alternar:hover:not(:disabled) {
   color: var(--tinta-suave);
   background: var(--papel-suave);
 }
+/* ---------- copiar lista de outro evento ---------- */
+.copiar-lista {
+  display: grid;
+  gap: 0.35rem;
+  min-width: 14rem;
+}
+
+.copiar-lista__linha {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
