@@ -1,10 +1,11 @@
-import type { ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Link, NavLink, Navigate, Route, Routes } from 'react-router-dom'
 import { sair } from '../../data/auth'
 import { usarEventoAtual } from '../../data/escopo'
+import { evento as lerEventoCabecalho, TIPOS_EVENTO } from '../../data/eventos'
 import EscolhaEvento from '../EscolhaEvento'
 import Aprovacoes from './Aprovacoes'
-import Administradores from './Administradores'
+import Pessoas from './Pessoas'
 import CadastroFamilia from './CadastroFamilia'
 import Convidados from './Convidados'
 import Acesso, { usarEmailLogado } from './Acesso'
@@ -25,9 +26,18 @@ const MENU: { para: string; rotulo: string; icone: ReactNode }[] = [
   { para: 'aprovacoes', rotulo: 'Aprovações', icone: <Icone d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M8.5 7a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM20 8v6M23 11h-6" /> },
   { para: 'presentes', rotulo: 'Presentes', icone: <Icone d="M20 12v10H4V12M2 7h20v5H2zM12 22V7M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7zM12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z" /> },
   { para: 'eventos', rotulo: 'Eventos', icone: <Icone d="M12 5v14M5 12h14" /> },
-  { para: 'administradores', rotulo: 'Administradores', icone: <Icone d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" /> },
+  { para: 'pessoas', rotulo: 'Pessoas', icone: <Icone d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" /> },
   { para: 'evento', rotulo: 'Evento', icone: <Icone d="M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z" /> },
 ]
+
+function iniciaisDe(titulo: string): string {
+  const palavras = titulo
+    .trim()
+    .split(/\s+/)
+    .filter((p) => p.length > 1 && !['de', 'da', 'do', 'dos', 'das', 'e'].includes(p.toLowerCase()))
+  if (palavras.length >= 2) return `${palavras[0][0]}${palavras[1][0]}`.toUpperCase()
+  return (palavras[0] ?? 'EV').slice(0, 2).toUpperCase()
+}
 
 export default function Painel() {
   return (
@@ -39,57 +49,84 @@ export default function Painel() {
 
 function PainelAberto() {
   const email = usarEmailLogado()
-  const evento = usarEventoAtual()
+  const eventoId = usarEventoAtual()
+  const [cabecalho, setCabecalho] = useState<{ titulo: string; subtitulo: string }>({
+    titulo: 'Portal de Eventos',
+    subtitulo: 'Painel de gestão',
+  })
+
+  useEffect(() => {
+    let vivo = true
+    lerEventoCabecalho(eventoId)
+      .then((dados) => {
+        if (!vivo) return
+        if (!dados) {
+          setCabecalho({ titulo: 'Portal de Eventos', subtitulo: 'Painel de gestão' })
+          return
+        }
+        const titulo = typeof dados.titulo === 'string' && dados.titulo.trim() ? dados.titulo.trim() : 'Portal de Eventos'
+        const tipoRotulo = TIPOS_EVENTO.find((t) => t.valor === dados.tipo)?.rotulo
+        setCabecalho({ titulo, subtitulo: tipoRotulo ? `${tipoRotulo} · Painel` : 'Painel de gestão' })
+      })
+      .catch(() => {
+        if (vivo) setCabecalho({ titulo: 'Portal de Eventos', subtitulo: 'Painel de gestão' })
+      })
+    return () => {
+      vivo = false
+    }
+  }, [eventoId])
+
   return (
-    <>
-      <div className="painel__shell">
-        <aside className="painel__barra">
-          <div className="painel__barra-topo">
-            <div className="painel__identidade">
-              <span className="painel__monograma" aria-hidden="true">A &amp; T</span>
-              <div>
-                <span className="painel__marca">Alisson &amp; Thais</span>
-                <span className="painel__submarca">Painel · 2028</span>
-              </div>
-            </div>
-            <div className="painel__atalhos-mobile">
-              <Link className="botao botao--secundario" to="/portaria">Portaria</Link>
-              <button type="button" className="confirmacao__discreto" onClick={() => sair()}>Sair</button>
+    <div className="painel__shell">
+      <aside className="painel__barra">
+        <div className="painel__barra-topo">
+          <div className="painel__identidade">
+            <span className="painel__monograma" aria-hidden="true">{iniciaisDe(cabecalho.titulo)}</span>
+            <div className="painel__identidade-texto">
+              <span className="painel__marca">{cabecalho.titulo}</span>
+              <span className="painel__submarca">{cabecalho.subtitulo}</span>
             </div>
           </div>
-
-          <nav className="painel__menu" aria-label="Painel dos noivos">
-            {MENU.map((m) => (
-              <NavLink key={m.para} to={`/painel/${m.para}`}>
-                {m.icone}
-                <span>{m.rotulo}</span>
-              </NavLink>
-            ))}
-          </nav>
-
-          <div className="painel__rodape">
-            <EscolhaEvento email={email} />
-            <Link className="botao botao--secundario" to="/portaria">Abrir Portaria</Link>
-            <Link className="botao confirmacao__discreto" to="/">Ver página inicial</Link>
-            <button type="button" className="confirmacao__discreto" onClick={() => sair()}>Sair da conta</button>
+          <div className="painel__atalhos-mobile">
+            <Link className="botao botao--secundario" to="/portaria">Portaria</Link>
+            <button type="button" className="confirmacao__discreto" onClick={() => sair()}>Sair</button>
           </div>
-        </aside>
-
-        <div className="painel__conteudo" key={evento}>
-          <Routes>
-            <Route path="presenca" element={<Presenca />} />
-            <Route path="convidados" element={<Convidados />} />
-            <Route path="convidados/nova" element={<CadastroFamilia />} />
-            <Route path="convidados/:token" element={<CadastroFamilia />} />
-            <Route path="aprovacoes" element={<Aprovacoes />} />
-            <Route path="presentes" element={<PresentesAdmin />} />
-            <Route path="eventos" element={<Eventos />} />
-            <Route path="administradores" element={<Administradores />} />
-            <Route path="evento" element={<Evento />} />
-            <Route path="*" element={<Navigate to="/painel/presenca" replace />} />
-          </Routes>
         </div>
+
+        <div className="painel__seletor-evento">
+          <EscolhaEvento email={email} />
+        </div>
+
+        <nav className="painel__menu" aria-label="Painel dos noivos">
+          {MENU.map((m) => (
+            <NavLink key={m.para} to={`/painel/${m.para}`}>
+              {m.icone}
+              <span>{m.rotulo}</span>
+            </NavLink>
+          ))}
+        </nav>
+
+        <div className="painel__rodape">
+          <Link className="botao botao--secundario" to="/portaria">Abrir Portaria</Link>
+          <Link className="botao confirmacao__discreto" to="/">Ver página inicial</Link>
+          <button type="button" className="confirmacao__discreto" onClick={() => sair()}>Sair da conta</button>
+        </div>
+      </aside>
+
+      <div className="painel__conteudo" key={eventoId}>
+        <Routes>
+          <Route path="presenca" element={<Presenca />} />
+          <Route path="convidados" element={<Convidados />} />
+          <Route path="convidados/nova" element={<CadastroFamilia />} />
+          <Route path="convidados/:token" element={<CadastroFamilia />} />
+          <Route path="aprovacoes" element={<Aprovacoes />} />
+          <Route path="presentes" element={<PresentesAdmin />} />
+          <Route path="eventos" element={<Eventos />} />
+          <Route path="pessoas" element={<Pessoas />} />
+          <Route path="evento" element={<Evento />} />
+          <Route path="*" element={<Navigate to="/painel/presenca" replace />} />
+        </Routes>
       </div>
-    </>
+    </div>
   )
 }

@@ -16,10 +16,12 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 /** E-mail como fica gravado: sem espaços e em minúsculas (é o id do documento de acesso). */
 export const normalizarEmail = (s: string): string => s.trim().toLowerCase()
 
+export const emailValido = (s: string): boolean => EMAIL_RE.test(normalizarEmail(s))
+
 /** Erros para mostrar ao noivo ao adicionar alguém. Vazio = pode gravar. */
 export function validarNovoAdministrador(email: string, papel: string): string[] {
   const erros: string[] = []
-  if (!EMAIL_RE.test(normalizarEmail(email))) erros.push('Informe um e-mail válido.')
+  if (!emailValido(email)) erros.push('Informe um e-mail válido.')
   if (!PAPEIS.some((p) => p.valor === papel)) erros.push('Escolha o papel: noivo ou portaria.')
   return erros
 }
