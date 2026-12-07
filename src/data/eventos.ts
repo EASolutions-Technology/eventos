@@ -1,8 +1,9 @@
 import {
-  collectionGroup, doc, getDoc, getDocs, query, serverTimestamp, setDoc, Timestamp, where, writeBatch,
+  collection, collectionGroup, deleteDoc, doc, getDoc, getDocs, query, serverTimestamp, setDoc, Timestamp, where, writeBatch,
 } from 'firebase/firestore'
 import { db } from './firebase'
 import { ID_EVENTO } from '../domain/token'
+import { normalizarEmail, type Administrador, type PapelAcesso } from '../domain/acessos'
 
 export type TipoEvento = 'casamento' | 'aniversario' | 'outro'
 export const TIPOS_EVENTO: { valor: TipoEvento; rotulo: string }[] = [
@@ -79,4 +80,22 @@ export async function salvarCabecalhoEvento(id: string, d: Omit<DadosEventoNovo,
     inicio: d.inicio ? Timestamp.fromDate(d.inicio) : null,
     fim: d.fim ? Timestamp.fromDate(d.fim) : null,
   }, { merge: true })
+}
+
+/** Quem administra o evento (noivos e portaria). Só os noivos do evento leem esta lista. */
+export async function listarAdministradores(evento: string): Promise<Administrador[]> {
+  const s = await getDocs(collection(db, `eventos/${evento}/acessos`))
+  return s.docs
+    .map((d) => ({ email: d.id, papel: (d.data().papel as PapelAcesso) ?? 'portaria' }))
+    .sort((a, b) => a.papel.localeCompare(b.papel) || a.email.localeCompare(b.email, 'pt-BR'))
+}
+
+/** Dá acesso ao e-mail ou muda o papel dele (o e-mail é normalizado: é o id do documento). */
+export async function definirAdministrador(evento: string, email: string, papel: PapelAcesso): Promise<void> {
+  const e = normalizarEmail(email)
+  await setDoc(doc(db, `eventos/${evento}/acessos/${e}`), { papel, email: e })
+}
+
+export async function retirarAdministrador(evento: string, email: string): Promise<void> {
+  await deleteDoc(doc(db, `eventos/${evento}/acessos/${normalizarEmail(email)}`))
 }
